@@ -1,0 +1,204 @@
+# Every screen, as pictures: calibrated, then through the tools, sheets and wizard.
+wait 100
+tap 80 80
+tap 720 80
+tap 80 400
+tap 720 400
+shot OUT/01-home-first.png
+find Calibrate
+shot OUT/02-cal-ranges.png
+find HF
+shot OUT/03-cal-open.png
+dut open
+find Measure
+wait 1500
+shot OUT/04-cal-measuring.png
+settle
+shot OUT/05-cal-short.png
+find Measure
+settle
+shot OUT/06-cal-warn.png
+dut short
+find Measure again
+settle
+dut load
+shot OUT/07-cal-load.png
+find Measure
+settle
+shot OUT/08-cal-ask.png
+find Add S21 steps
+shot OUT/09-cal-thru.png
+dut thru
+find Measure
+settle
+shot OUT/10-cal-isoln.png
+dut load
+find Measure
+settle
+shot OUT/11-cal-done.png
+state
+find Done
+find Calibrate
+find Cable tests
+dut open
+find Measure
+settle
+dut short
+find Measure
+settle
+dut load
+find Measure
+settle
+find Finish
+find Done
+dut ant
+len .9
+find Antenna
+settle
+settle
+wait 8000
+shot OUT/12-antenna.png
+len 0
+wait 9000
+shot OUT/13-antenna-tuned.png
+find Save
+wait 500
+shot OUT/14-saved-toast.png
+len 3
+find Compare
+wait 9000
+shot OUT/15-antenna-compare.png
+len .9
+find Expert
+wait 12000
+shot OUT/16-expert.png
+find More
+shot OUT/17-more.png
+find L-match
+shot OUT/18-lmatch.png
+find Close
+find Markers
+shot OUT/19-markers.png
+find Close
+find Simple
+settle
+find Change band
+shot OUT/20-bands.png
+find Close
+find All bands
+settle
+shot OUT/21-scan.png
+find Back
+tap 32 27
+find Full VNA
+wait 30000
+shot OUT/22-vna.png
+find Range
+shot OUT/23-range.png
+find Close
+find Start
+tap 70 300
+tap 200 300
+shot OUT/24-keypad.png
+find Close
+tap 300 90
+tap 300 90
+shot OUT/25-trace.png
+find Close
+state
+tap 32 27
+dut coaxf
+find Cable
+wait 8000
+shot OUT/26-cable-fault.png
+dut coax
+wait 8000
+shot OUT/27-cable.png
+find Loss table
+settle
+shot OUT/28-loss.png
+find Back
+find Z0 and VF
+shot OUT/29-zo.png
+find Measure
+settle
+dut coaxs
+shot OUT/30-zo-short.png
+find Measure
+settle
+shot OUT/31-zo-done.png
+find Enter real length
+tap 200 370
+tap 460 230
+tap 590 230
+shot OUT/32-zo-length.png
+find Back
+dut coax
+tap 100 90
+shot OUT/33-coax.png
+find Close
+tap 32 27
+dut fil
+find Filter / Amp
+wait 12000
+shot OUT/34-filter.png
+find Limits
+shot OUT/35-limits.png
+find Close
+dut amp
+wait 12000
+shot OUT/36-amp-overload.png
+pad 20
+find Pad
+find Pad
+wait 12000
+shot OUT/37-amp-pad.png
+pad 0
+tap 32 27
+dut ind
+find Component
+wait 9000
+shot OUT/38-inductor.png
+dut chk
+fixture 1
+find Fixture
+wait 12000
+shot OUT/39-choke.png
+dut cap
+fixture 0
+find Fixture
+wait 9000
+find Graph
+shot OUT/40-capacitor.png
+tap 32 27
+find Saved sweeps
+shot OUT/41-saved.png
+find Back
+find Display
+shot OUT/42-display.png
+find Hardware
+wait 300
+shot OUT/43-hardware.png
+find Back
+find Display
+find Daylight
+find Close
+dut ant
+find Antenna
+wait 8000
+shot OUT/44-daylight.png
+key ok
+key right
+key right
+shot OUT/45-keys.png
+hold 700 ok
+key left
+key left
+tap 32 27
+find Display
+find Night red
+find Close
+find Full VNA
+wait 20000
+shot OUT/46-night.png
+state

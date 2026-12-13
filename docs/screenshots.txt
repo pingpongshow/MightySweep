@@ -1,0 +1,148 @@
+# The pictures in the README and the manual, drawn by the simulator with simulated parts: `make screenshots`.
+wait 100
+shot OUT/touch-setup.png
+tap 80 80
+tap 720 80
+tap 80 400
+tap 720 400
+wait 6000
+find Calibrate
+shot OUT/calibrate-ranges.png
+find All ranges
+shot OUT/calibrate-open.png
+dut open
+find Measure
+wait 4000
+shot OUT/calibrate-measuring.png
+settle
+dut open
+find Measure
+settle
+shot OUT/calibrate-wrong-part.png
+dut short
+find Measure again
+settle
+dut load
+find Measure
+settle
+shot OUT/calibrate-choice.png
+find Add S21 steps
+shot OUT/calibrate-through.png
+dut thru
+find Measure
+settle
+shot OUT/calibrate-isolation.png
+dut load
+find Measure
+settle
+shot OUT/calibrate-done.png
+find Done
+wait 6000
+shot OUT/home.png
+dut ant
+len .9
+find Antenna
+wait 12000
+shot OUT/antenna.png
+find Save
+wait 6000
+len 0
+find Compare
+wait 12000
+shot OUT/antenna-compare.png
+find Stop compare
+find Change band
+shot OUT/antenna-bands.png
+find Close
+find All bands
+settle
+shot OUT/antenna-all-bands.png
+find Back
+wait 9000
+find Expert
+wait 12000
+shot OUT/antenna-expert.png
+find More
+shot OUT/more.png
+find Close
+len 2
+wait 12000
+find More
+find L-match
+shot OUT/l-match.png
+find Close
+len 0
+wait 12000
+find Markers
+shot OUT/markers.png
+find Close
+tap 32 27
+dut fil
+find Full VNA
+wait 30000
+shot OUT/full-vna.png
+find Range
+shot OUT/range.png
+find Close
+tap 300 90
+tap 300 90
+shot OUT/trace.png
+find Close
+tap 32 27
+dut coaxf
+find Cable
+wait 12000
+shot OUT/cable.png
+dut coax
+wait 12000
+find Loss table
+settle
+shot OUT/cable-loss.png
+find Back
+find Z0 and VF
+find Measure
+settle
+dut coaxs
+find Measure
+settle
+shot OUT/cable-z0.png
+find Back
+tap 32 27
+dut fil
+find Filter / Amp
+wait 15000
+shot OUT/filter.png
+find Limits
+shot OUT/filter-limits.png
+find Close
+pad 20
+dut amp
+find Pad
+find Pad
+wait 15000
+shot OUT/amplifier.png
+pad 0
+tap 32 27
+dut ind
+find Component
+wait 12000
+shot OUT/component.png
+tap 32 27
+find Saved sweeps
+shot OUT/saved.png
+find Back
+find Display
+shot OUT/display.png
+find Daylight
+find Close
+dut ant
+find Antenna
+wait 12000
+shot OUT/daylight.png
+tap 32 27
+find Display
+find Night red
+find Close
+find Antenna
+wait 12000
+shot OUT/night-red.png

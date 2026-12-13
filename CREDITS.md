@@ -1,0 +1,21 @@
+# Credits
+
+MightySweep is copyright © 2026 pingpongshow and, for the parts taken from VMAT, Matthieu Van Damme. GPL-3.0-or-later.
+
+- **VMAT** by Matthieu Van Damme, <https://github.com/matsvandamme/vmat-vna> (its firmware, GPL-3.0-or-later, taken at
+  commit 892c0f5 and changed here from December 2026 on): the F V2's receiver, signal chips, calibration, USB, flash and
+  drive code, and the safety checks.
+- **DipStick**, <https://github.com/HamRadioDude/NanoVNA-DipStick> (GPL-3.0): reference for antenna screens and for
+  faults owners reported. No code taken.
+- **NanoVNA** by edy555 and **NanoVNA-D** by DiSlord, <https://github.com/DiSlord/NanoVNA-D>: the shell commands
+  and the analyser this family descends from.
+- **NanoVNA-F** by BH5HNU and SYSJOINT: the hardware.
+- **Barlow Semi Condensed** by The Barlow Project Authors: see [FONTS.md](FONTS.md).
+
+Linked into the released `update.bin`, and fetched or supplied when building:
+
+- **libopencm3**, <https://libopencm3.org> (LGPL-3.0-or-later), at the commit in `tools/fetch-libopencm3.sh`.
+- **newlib**, <https://sourceware.org/newlib/> (BSD-style licences, see its COPYING.NEWLIB), and the GCC runtime library
+  (GPL with the runtime exception), from the Arm GNU Toolchain.
+
+Works with **[MightyVNA](https://github.com/pingpongshow/MightyVNA)**, a macOS app for these analysers.

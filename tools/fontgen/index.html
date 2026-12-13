@@ -1,0 +1,28 @@
+<!doctype html><meta charset="utf-8"><title>fontgen</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&display=swap">
+<pre id="o">working</pre><script>
+// Draws each glyph with the browser and sends 4-bit coverage bitmaps to serve.py, which writes
+// src/common/font_data.c. The face is Barlow Semi Condensed (SIL Open Font License 1.1); Ω, the arrows
+// and the delete key are drawn here.
+const A=Array.from({length:95},(_,i)=>String.fromCharCode(32+i)).join(''),X='−Ωµ°·–…◀▶⌫',D='0123456789.>–~−';
+const F=[['f15',15,500,A+X],['f15b',15,600,A+X],['f17',17,500,A+X],['f18',18,500,A+X],['f18b',18,600,A+X],['f20b',20,600,A+X],['f24b',24,600,A+X],['f26b',26,600,A+X],['f34b',34,600,A+X],['f66b',66,700,D],['f92b',92,700,D]];
+const fam='"Barlow Semi Condensed"';
+(async()=>{for(const[,s,w]of F)await document.fonts.load(`${w} ${s}px ${fam}`,'0Ω');
+const out=[];for(const[n,s,w,cs]of F){const c=document.createElement('canvas');c.width=s*3;c.height=s*3;const g=c.getContext('2d',{willReadFrequently:true});const font=`${w} ${s}px ${fam}`;g.font=font;
+ if(!document.fonts.check(font))throw'font missing';
+ const dw=Math.max(...[...'0123456789'].map(d=>g.measureText(d).width)),gl=[];
+ for(const ch of cs){g.clearRect(0,0,c.width,c.height);g.fillStyle='#fff';g.font=font;g.textBaseline='alphabetic';let adv=g.measureText(ch).width,ox=s,oy=s*2;const e=s*.36;
+  if('◀▶⌫'.includes(ch)){const l=ch!=='▶',wd=ch==='⌫'?s*.95:s*.62,m=oy-s*.35;adv=wd+s*.12;g.beginPath();
+   if(ch==='⌫'){g.moveTo(ox,m);g.lineTo(ox+s*.3,m-e);g.lineTo(ox+wd,m-e);g.lineTo(ox+wd,m+e);g.lineTo(ox+s*.3,m+e);g.closePath();g.fill();g.globalCompositeOperation='destination-out';g.lineWidth=s*.09;g.beginPath();g.moveTo(ox+s*.46,m-s*.16);g.lineTo(ox+s*.78,m+s*.16);g.moveTo(ox+s*.78,m-s*.16);g.lineTo(ox+s*.46,m+s*.16);g.stroke();g.globalCompositeOperation='source-over'}
+   else{g.moveTo(l?ox:ox+wd,m);g.lineTo(l?ox+wd:ox,m-e);g.lineTo(l?ox+wd:ox,m+e);g.closePath();g.fill()}}
+  // The web font has no ohm sign: without this the browser would take one from a font of the computer's.
+  else if(ch==='Ω'){const t=s*(w>500?.115:.092),W=s*.6,cx=ox+s*.04+W/2,cy=oy-s*.41,rx=s*.235,ry=s*.69-s*.41-t/2,a=1.1;adv=W+s*.08;g.lineWidth=t;g.strokeStyle='#fff';g.lineJoin='miter';
+   g.beginPath();g.moveTo(cx-W/2,oy-t/2);g.lineTo(cx-s*.1,oy-t/2);g.lineTo(cx-rx*Math.cos(a),cy+ry*Math.sin(a));g.ellipse(cx,cy,rx,ry,0,Math.PI-a,Math.PI*2+a);g.lineTo(cx+s*.1,oy-t/2);g.lineTo(cx+W/2,oy-t/2);g.stroke()}
+  else{const dg=/[0-9]/.test(ch);g.fillText(ch,dg?ox+(dw-adv)/2:ox,oy);if(dg)adv=dw}
+  const p=g.getImageData(0,0,c.width,c.height).data;let x0=1e9,y0=1e9,x1=-1,y1=-1;const q=(x,y)=>Math.round(p[(y*c.width+x)*4+3]/17);
+  for(let y=0;y<c.height;y++)for(let x=0;x<c.width;x++)if(q(x,y)){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}
+  const px=[];if(x1>=0)for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)px.push(q(x,y));
+  gl.push({c:ch.codePointAt(0),w:x1<0?0:x1-x0+1,h:y1<0?0:y1-y0+1,x:x1<0?0:x0-ox,y:y1<0?0:y0-oy,a:Math.round(adv*16),p:px.map(v=>v.toString(16)).join('')})}
+ out.push({n,s,w,g:gl})}
+const r=await fetch('/fonts',{method:'POST',body:JSON.stringify(out)});document.querySelector('#o').textContent=await r.text()})().catch(e=>document.querySelector('#o').textContent='ERR '+e)
+</script>
