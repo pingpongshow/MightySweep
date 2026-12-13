@@ -777,7 +777,7 @@ static void filter_chart(bool limits)
     if (limits) {
         enum color c = fil.ok ? C_OK : C_NO;
         int yl = ypos(-app.k.loss_half_db / 2.0f, lo, hi, t, b) / SUB, yr = ypos(-(float)app.k.rejection, lo, hi, t, b) / SUB, x[4];
-        uint32_t f[4] = {app.k.pass_a, app.k.pass_b, (uint32_t)(app.k.pass_a * .8), app.k.pass_b > 2400000000u ? ENGINE_MAX_HZ : (uint32_t)(app.k.pass_b * 1.25)};
+        uint32_t f[4] = {app.k.pass_a, app.k.pass_b, (uint32_t)(app.k.pass_a * .8), app.k.pass_b > ENGINE_MAX_HZ / 5 * 4 ? ENGINE_MAX_HZ : (uint32_t)(app.k.pass_b * 1.25)};
         for (int i = 0; i < 4; i++) {
             x[i] = xpos(f[i], l, r);
             x[i] = x[i] < l ? l : x[i] > r ? r : x[i];
@@ -1097,7 +1097,7 @@ static void v_home(void)
     gfx_line(S(230), S(328), S(230), S(294), 32, ink(i, C_M));
     gfx_line(S(230), S(294), S(204), S(294), 32, ink(i, C_M));
     gfx_line(S(230), S(311), S(250), S(311), 32, ink(i, C_AC));
-    i = tile(272, 270, 256, 138, A_TOOL, T_FILTER, &f24b, "Filter / Amp", "Loss, gain, bandwidth");
+    i = tile(272, 270, 256, 138, A_TOOL, T_FILTER, &f24b, "Filter / Amp", MODEL_S21 ? "Loss, gain, bandwidth" : "Needs Port 2: not here yet");
     PICTURE(398, 280, ink(i, C_T3), 2, 56, 30, 54, 32, 10, 46, 10, 56, 10, 66, 10, 76, 10, 90, 10, 92, 54, 118, 56);
     i = tile(536, 270, 256, 138, A_TOOL, T_PART, &f24b, "Component", "L, C, R and Q");
     PICTURE(662, 280, ink(i, C_T0), 2, 34, 8, 34, 14, 34, 20, 34, 20, 18, 40, 18, 40, 34, 40, 18, 60, 18, 60, 34, 60, 18, 80, 18, 80, 34, 80, 18,
@@ -1201,7 +1201,7 @@ static void v_calibrate(void)
     uint8_t taken = app.c.done ? cal_taken(app.c.range) : cal_new_taken();
     fmt(b, "Calibrate: %s", name);
     top(b, 0);
-    for (int i = 0; i < 5; i++) {
+    for (int i = 0; i < (MODEL_S21 ? 5 : 3); i++) {
         bool now = i == st && !app.c.done, done = (taken & (1u << i)) && !now;
         step_box(i, 5, parts[i], i > 2 ? "for S21, optional" : 0, done ? "Done" : now ? "Now" : 0, now, done);
     }
@@ -1305,7 +1305,7 @@ static void v_hardware(void)
         h, (unsigned)engine_flash_size_kb());
     ROW("Processor", C_T);
     h[fmt_hex(h, lcd, 6)] = 0;
-    fmt(b, "ID %s, 800 × 480, as the bootloader set it up", h);
+    fmt(b, "ID %s, 800 × 480", h);
     for (char *p = b; *p; p++)  /* the font has no multiplication sign */
         if ((uint8_t)p[0] == 0xC3 && (uint8_t)p[1] == 0x97) {
             *p = 'x';
@@ -1313,10 +1313,10 @@ static void v_hardware(void)
         }
     ROW("Screen", C_T);
     bool low = engine_si5351_ok();
-    strcpy(b, low ? "Answers (Si5351)" : "NO ANSWER (Si5351)");
-    ROW("Signal chip, low bands", low ? C_OK : C_NO);
+    strcpy(b, low ? engine_chips() : "NO ANSWER (Si5351)");
+    ROW("Signal chips", low ? C_OK : C_NO);
     bool xtal = engine_crystal_ok();
-    strcpy(b, xtal ? "12 MHz, running" : "NOT RUNNING: slow, no USB");
+    strcpy(b, xtal ? MODEL_CRYSTAL ", running" : "NOT RUNNING: slow, no USB");
     ROW("Crystal", xtal ? C_OK : C_NO);
     uint16_t drive = engine_drive_id();
     h[fmt_hex(h, drive, 4)] = 0;
@@ -1412,7 +1412,7 @@ static void sheet_range(void)
     cell(4, 4, 2, A_SHEET, SH_BAND, 0, &f18, "Ham and", "service bands", C_T, 0, C_M);
     cell(5, 4, 2, A_RANGE, 0, 0, &f18, "HF", "1.5–31 MHz", C_M, 0, C_M);
     cell(6, 4, 2, A_RANGE, 1, 0, &f18, "VHF and UHF", "50–450 MHz", C_M, 0, C_M);
-    cell(7, 4, 2, A_RANGE, 2, 0, &f18, "Whole range", "50 kHz–3 GHz", C_M, 0, C_M);
+    cell(7, 4, 2, A_RANGE, 2, 0, &f18, "Whole range", "50 kHz–" MODEL_MAX_TEXT, C_M, 0, C_M);
 }
 
 static void sheet_markers(void)
@@ -1454,7 +1454,7 @@ static void sheet_limits(void)
     fmt(c, app.k.loss_half_db & 1 ? "%.1f dB in the pass band" : "%.0f dB in the pass band", app.k.loss_half_db / 2.0);
     fmt(d, "%d dB outside it", app.k.rejection);
     mhz(x, (uint32_t)(app.k.pass_a * .8), 1);
-    mhz(y, app.k.pass_b > 2400000000u ? ENGINE_MAX_HZ : (uint32_t)(app.k.pass_b * 1.25), 1);
+    mhz(y, app.k.pass_b > ENGINE_MAX_HZ / 5 * 4 ? ENGINE_MAX_HZ : (uint32_t)(app.k.pass_b * 1.25), 1);
     fmt(e, "below %s and above %s MHz", x, y);
     cell(0, 3, 2, A_LIMITS_ON, 0, app.k.limits_on ? B_HI : 0, &f18, "Limits", app.k.limits_on ? "On" : "Off", C_M, 0, C_M);
     cell(1, 3, 2, A_KEYPAD, K_PASS_A, 0, &f18, "Pass band from", a, C_M, 0, C_M);
@@ -1531,8 +1531,9 @@ static void sheet_trace(void)
     char b[16];
     fmt(b, "Trace %d", cur()->selected + 1);
     sheet_top(b);
-    for (int i = 0; i < FORMATS; i++) cell(i, 4, 3, A_FORMAT, i, t->on && t->format == i ? B_HI : 0, &f18, formats[i].name, 0, C_M, 0, C_M);
-    cell(FORMATS, 4, 3, A_TRACE_OFF, 0, 0, &f18, t->on ? "Turn off" : "Turn on", 0, C_M, 0, C_M);
+    const int count = MODEL_S21 ? FORMATS : F_S21;  /* those of S21 are the last */
+    for (int i = 0; i < count; i++) cell(i, 4, 3, A_FORMAT, i, t->on && t->format == i ? B_HI : 0, &f18, formats[i].name, 0, C_M, 0, C_M);
+    cell(count, 4, 3, A_TRACE_OFF, 0, 0, &f18, t->on ? "Turn off" : "Turn on", 0, C_M, 0, C_M);
 }
 
 static void sheet_keypad(void)

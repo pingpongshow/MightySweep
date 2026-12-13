@@ -10,6 +10,7 @@
 
 #include "../common/out.h"
 #include "board.h"
+#include "panels.h"
 
 /* Register select is address line A16: commands at 0x60000000, data at 0x60020000. */
 #define LCD_CMD (*(volatile uint16_t *)0x60000000u)
@@ -114,8 +115,34 @@ static uint32_t read_id(void)
     return ((uint32_t)read_reg(0x0400) << 16) | ((uint32_t)read_reg(0x0401) << 8) | read_reg(0x0402);
 }
 
+#ifndef BOARD_F
+static void send_pairs(const uint16_t (*t)[2], unsigned n)
+{
+    for (unsigned i = 0; i < n; i++) {
+        LCD_CMD = t[i][0];
+        LCD_DATA = t[i][1];
+    }
+}
+#define SEND(t) send_pairs(t, sizeof t / sizeof *t)
+#endif
+
 static void send_init(void)
 {
+#ifndef BOARD_F
+    /* Other panels than 00 80 00, by the stock firmware's rules (DipStick). */
+    const uint8_t a = (uint8_t)(panel_id >> 16), b = (uint8_t)(panel_id >> 8), c = (uint8_t)panel_id;
+    bool sent = true;
+    if (b == 0x82) SEND(panel_82);
+    else if (a == 0xA0 && b == 0x80) SEND(panel_a0);
+    else if (a == 0xB0 && b == 0x80 && c == 0) SEND(panel_b0);
+    else if (a == 0 && b == 0x40 && c == 0) SEND(panel_otm8009a);
+    else sent = false;
+    if (sent) {
+        static const uint8_t landscape = 0x60, rgb565 = 0x55;
+        reg(0x36, &landscape, 1);
+        reg(0x3A, &rgb565, 1);
+    } else
+#endif
     for (unsigned i = 0; i < sizeof init_seq;) {
         uint8_t r = init_seq[i++];
         if (r == 0) {
@@ -218,7 +245,13 @@ void beeper_init(void)
     TIM_CR1(TIM1) = TIM_CR1_ARPE | TIM_CR1_CEN;
 }
 
-void beeper(bool on) { TIM_CCR3(TIM1) = on ? 499 : 0; }
+void beeper(bool on) { TIM_CCR3(TIM1) = on ? 499 : 0; }  /* nothing while the timer is off */
+
+void light_not_beeper(void)
+{
+    gpio_set(GPIOA, GPIO10);
+    gpio_set_mode(GPIOA, GPIO_MODE_OUTPUT_2_MHZ, GPIO_CNF_OUTPUT_PUSHPULL, GPIO10);
+}
 
 void backlight_set(double duty)
 {

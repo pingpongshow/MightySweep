@@ -37,7 +37,7 @@ uint32_t micros(void)
         v = STK_CVR;
     } while (t != ticks);
     uint32_t reload = STK_RVR + 1;
-    return t * 1000u + (reload - 1 - v) / (reload / 1000u);
+    return t * 1000u + (reload - 1 - v) * 1000u / reload;
 }
 
 void delay_ms(uint32_t ms)
@@ -51,7 +51,7 @@ void delay_exact_us(uint32_t us)
 {
     /* Timed by the 1 ms tick's count-down (SysTick, one count a CPU cycle), not by a counted loop
      * whose speed depends on the flash's wait states. */
-    uint32_t reload = STK_RVR + 1, needed = us * (reload / 1000);
+    uint32_t reload = STK_RVR + 1, needed = us * ((reload + 999) / 1000);
     uint32_t t0 = ticks, v0 = STK_CVR;
     for (;;) {
         uint32_t t = ticks, v = STK_CVR;
@@ -70,7 +70,9 @@ void delay_us(uint32_t us)
 void sys_tick_handler(void)
 {
     ticks++;
+#ifndef BOARD_F_V3  /* there it stays high while measuring */
     if (ticks % 500 == 0) gpio_toggle(GPIOA, GPIO8);  /* heartbeat */
+#endif
 }
 
 /* Waits for a condition, giving up after about `loops` turns. */
@@ -102,15 +104,16 @@ static void clocks(void)
         RCC_CR &= ~RCC_CR_HSEON;
         return;
     }
-    /* PLL = 12 MHz HSE x 6 = 72 MHz. */
+    /* PLL = crystal x 6: 72 MHz (73.728 on the original NanoVNA-F, whose USB then runs 2.4 % fast, as its maker
+     * has it). */
     RCC_CFGR |= (RCC_CFGR_PLLSRC_HSE_CLK << 16) | (RCC_CFGR_PLLMUL_PLL_CLK_MUL6 << RCC_CFGR_PLLMUL_SHIFT);
     RCC_CR |= RCC_CR_PLLON;
     wait_for(&RCC_CR, RCC_CR_PLLRDY, RCC_CR_PLLRDY, 3000000);
     RCC_CFGR = (RCC_CFGR & ~RCC_CFGR_SW) | (RCC_CFGR_SW_SYSCLKSEL_PLLCLK << RCC_CFGR_SW_SHIFT);
     wait_for(&RCC_CFGR, RCC_CFGR_SWS, RCC_CFGR_SWS_SYSCLKSEL_PLLCLK << RCC_CFGR_SWS_SHIFT, 1000000);
-    rcc_ahb_frequency = 72000000;
-    rcc_apb1_frequency = 36000000;
-    rcc_apb2_frequency = 36000000;
+    rcc_ahb_frequency = CPU_HZ;
+    rcc_apb1_frequency = CPU_HZ / 2;
+    rcc_apb2_frequency = CPU_HZ / 2;
 }
 
 void board_init(void)
@@ -161,7 +164,7 @@ void board_init(void)
     gpio_clear(GPIOC, GPIO7 | GPIO8 | GPIO9);
 
     /* 1 kHz tick. */
-    uint32_t hz = crystal ? 72000000 : 8000000;
+    uint32_t hz = crystal ? CPU_HZ : 8000000;
     systick_set_clocksource(STK_CSR_CLKSOURCE_AHB);
     systick_set_reload(hz / 1000 - 1);
     systick_interrupt_enable();

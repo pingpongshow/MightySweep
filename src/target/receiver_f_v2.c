@@ -1,3 +1,5 @@
+/* NanoVNA-F V2: Rev.C, with two ADF4350s, and Rev.D, with two HMC830s (that part after DipStick's
+ * NANOVNA_F_V2/rf.c, GPL-3.0-or-later). */
 #include "receiver.h"
 
 #include <libopencm3/cm3/nvic.h>
@@ -11,8 +13,11 @@
 #include "../common/adf4350.h"
 #include "../common/detector.h"
 #include "../common/engine.h"
+#include "../common/hmc830.h"
 #include "../common/si5351.h"
+#include "battery.h"
 #include "board.h"
+#include "i2c.h"
 
 #define IF_HZ 12000u
 #define SI5351_TOP_HZ 135000000u     /* the Si5351 below, the ADF4350s from here up */
@@ -81,67 +86,12 @@ static void gain_pins(uint8_t g)
     g & 1 ? gpio_set(GPIOC, GPIO2) : gpio_clear(GPIOC, GPIO2);
 }
 
-/* ---- Si5351 on bit-banged I2C: PB8 clock, PB9 data, open drain ---- */
+/* ---- Si5351: PB8 clock, PB9 data ---- */
 
-#define SCL GPIO8
-#define SDA GPIO9
-
-static void i2c_wait(void) { delay_us(2); }  /* about 200 kHz: inside the chip's 400 kHz (400 kHz gained nothing measurable) */
-
-static void i2c_start(void)
-{
-    gpio_set(GPIOB, SDA | SCL);
-    i2c_wait();
-    gpio_clear(GPIOB, SDA);
-    i2c_wait();
-    gpio_clear(GPIOB, SCL);
-    i2c_wait();
-}
-
-static void i2c_stop(void)
-{
-    gpio_clear(GPIOB, SDA);
-    i2c_wait();
-    gpio_set(GPIOB, SCL);
-    i2c_wait();
-    gpio_set(GPIOB, SDA);
-    i2c_wait();
-}
-
-/* Sends a byte; true when the chip acknowledged. */
-static bool i2c_byte(uint8_t b)
-{
-    for (int i = 7; i >= 0; i--) {
-        (b >> i) & 1 ? gpio_set(GPIOB, SDA) : gpio_clear(GPIOB, SDA);
-        i2c_wait();
-        gpio_set(GPIOB, SCL);
-        i2c_wait();
-        gpio_clear(GPIOB, SCL);
-    }
-    gpio_set(GPIOB, SDA);  /* released for the acknowledge */
-    i2c_wait();
-    gpio_set(GPIOB, SCL);
-    i2c_wait();
-    bool ack = !gpio_get(GPIOB, SDA);
-    gpio_clear(GPIOB, SCL);
-    i2c_wait();
-    return ack;
-}
-
+static const struct i2c_bus bus = {GPIO8, GPIO9};
 static bool si5351_ok;
 
-static bool si5351_send(const struct si5351_write *w, int n)
-{
-    bool ok = true;
-    for (int i = 0; i < n; i++) {
-        i2c_start();
-        bool good = i2c_byte(0xC0) && i2c_byte(w[i].reg);
-        for (int k = 0; good && k < w[i].len; k++) good = i2c_byte(w[i].data[k]);
-        i2c_stop();
-        ok &= good;
-    }
-    return ok;
-}
+static bool si5351_send(const struct si5351_write *w, int n) { return i2c_si5351(&bus, w, n); }
 
 /* ---- ADF4350s: data PE3 (shared); no. 1 clock PE4, latch PE2; no. 2 clock PE5, latch PE6 ---- */
 
@@ -161,6 +111,44 @@ static void adf_write(int chip, uint32_t word)
     gpio_clear(GPIOE, le);
 }
 
+/* ---- Rev.D's HMC830s, on the same pins: the latch is their select, high while a word goes in ---- */
+
+static void hmc_write(int chip, struct hmc830_write w)
+{
+    uint16_t clk = chip ? GPIO5 : GPIO4, sen = chip ? GPIO6 : GPIO2;
+    gpio_clear(GPIOE, sen | clk);
+    delay_us(1);
+    gpio_set(GPIOE, sen);
+    delay_us(1);
+    uint32_t word = (uint32_t)(w.reg & 0x3F) << 24 | (w.value & 0xFFFFFF);  /* a 0 for a write, 6 bits, 24 bits */
+    for (int i = 30; i >= 0; i--) {
+        gpio_clear(GPIOE, clk);
+        (word >> i) & 1 ? gpio_set(GPIOE, GPIO3) : gpio_clear(GPIOE, GPIO3);
+        delay_us(1);
+        gpio_set(GPIOE, clk);
+        delay_us(1);
+    }
+    gpio_clear(GPIOE, clk | GPIO3);
+    delay_us(1);
+    gpio_set(GPIOE, clk);
+    delay_us(1);
+    gpio_clear(GPIOE, clk);
+    delay_us(1);
+    gpio_clear(GPIOE, sen);
+    delay_us(1);
+}
+
+static void hmc_outputs(bool on)
+{
+    for (int chip = 0; chip < 2; chip++)
+        hmc_write(chip, (struct hmc830_write){HMC830_OUTPUT_REG, on ? HMC830_OUTPUT_ON : HMC830_OUTPUT_OFF});
+}
+
+/* Which of the two kinds this board has (choose_synth). */
+static bool hmc;
+bool receiver_rev_d(void) { return hmc; }
+const char *engine_chips(void) { return hmc ? "Si5351, HMC830 type (Rev.D)" : "Si5351, ADF4350 type"; }
+
 /* ---- frequency ---- */
 
 enum source { SOURCE_NONE, SOURCE_SI5351, SOURCE_ADF4350 };
@@ -178,14 +166,20 @@ static void set_frequency(uint32_t f)
     /* Already there and settled (a point measured again for averaging): nothing to do. */
     if (f == last_freq && source != SOURCE_NONE) return;
     struct si5351_write w[12];
+    bool changed = false;
     if (f < SI5351_TOP_HZ) {
-        if (source != SOURCE_SI5351) {
+        if (source != SOURCE_SI5351 && hmc) {
+            hmc_outputs(false);
+        } else if (source != SOURCE_SI5351) {
             for (int chip = 0; chip < 2; chip++) {
                 adf_write(chip, ADF4350_OFF_R4);
                 adf_write(chip, ADF4350_OFF_R0);
                 adf_r4[chip] = ADF4350_OFF_R4;
             }
             adf_khz = 0;
+        }
+        if (source != SOURCE_SI5351) {
+            changed = true;
             gpio_set(GPIOA, GPIO7);   /* PA7 = 1, PB1 = 0: the Si5351's path */
             gpio_clear(GPIOB, GPIO1);
             source = SOURCE_SI5351;
@@ -200,8 +194,21 @@ static void set_frequency(uint32_t f)
             si5351_send(w, n);
             gpio_clear(GPIOA, GPIO7);
             gpio_set(GPIOB, GPIO1);
+            if (hmc) hmc_outputs(true);
             source = SOURCE_ADF4350;
             adf_khz = 0;
+            changed = true;
+        }
+        if (hmc) {
+            struct hmc830_write h[HMC830_TUNE_WRITES];
+            for (int chip = 0; chip < 2; chip++) {
+                int n = hmc830_tune(f + (chip ? IF_HZ : 0), h);
+                for (int k = 0; k < n; k++) hmc_write(chip, h[k]);
+            }
+            if_error = hmc830_error(f + IF_HZ) - hmc830_error(f);
+            last_freq = f;
+            delay_ms(changed ? 30 : 6);  /* DipStick's waits; the stock firmware's is 5 */
+            return;
         }
         uint32_t khz = f / 1000;
         if (khz != adf_khz) {
@@ -218,6 +225,7 @@ static void set_frequency(uint32_t f)
         }
     }
     last_freq = f;
+    if (hmc && changed) delay_ms(30);
     delay_exact_us(settle_us);  /* settling (the stock firmware waits one tick: 0 to 1 ms) */
 }
 
@@ -255,7 +263,7 @@ static struct cplx measure_state(int state, uint8_t gain, bool *clip)
     return v;
 }
 
-static uint8_t band_gain(uint32_t f) { return f < SI5351_TOP_HZ ? 0 : f <= GAIN_TOP_HZ ? 1 : 2; }
+static uint8_t band_gain(uint32_t f) { return f < SI5351_TOP_HZ || hmc ? 0 : f <= GAIN_TOP_HZ ? 1 : 2; }
 
 uint32_t engine_settle_us(uint32_t set)
 {
@@ -322,20 +330,80 @@ int engine_gains(double gain[4], bool measure_again)
     return gains_known ? 0 : -1;
 }
 
-/* ---- battery on PC0, ADC2 channel 10 ---- */
+/* ---- Rev.C or Rev.D ---- */
 
-uint32_t engine_battery_mv(void)
+static void adf_start(void)
 {
-    uint32_t sum = 0;
-    for (int i = 0; i < 100; i++) {
-        ADC_CR2(ADC2) |= ADC_CR2_ADON;  /* starts a conversion when already on */
-        uint32_t start = millis();
-        while (!(ADC_SR(ADC2) & ADC_SR_EOC) && millis() - start < 5) {
-        }
-        sum += ADC_DR(ADC2) & 0xFFF;
+    for (int pass = 0; pass < 2; pass++)  /* the whole list twice, as the stock firmware */
+        for (int chip = 0; chip < 2; chip++)
+            for (int i = 0; i < 6; i++) adf_write(chip, adf4350_init[chip][i]);
+    adf_r4[0] = adf_r4[1] = 0;
+}
+
+/* The HMC830 takes its bus's kind from which line rises first after power-on: the select before the clock, here.
+ * To an ADF4350 that is an empty latch pulse, before anything was set. */
+static void hmc_select(void)
+{
+    gpio_clear(GPIOE, GPIO2 | GPIO4 | GPIO5 | GPIO6);
+    delay_ms(5);
+    gpio_set(GPIOE, GPIO2 | GPIO6);
+    delay_us(2);
+    gpio_set(GPIOE, GPIO4 | GPIO5);
+    delay_us(5);
+    gpio_clear(GPIOE, GPIO4 | GPIO5);
+    delay_us(2);
+    gpio_clear(GPIOE, GPIO2 | GPIO6);
+}
+
+static void hmc_start(void)
+{
+    struct hmc830_write h[HMC830_SETUP_WRITES];
+    int n = hmc830_setup(h);
+    for (int chip = 0; chip < 2; chip++) {
+        for (int k = 0; k < n; k++) hmc_write(chip, h[k]);
+        delay_ms(chip ? 10 : 100);
     }
-    /* The stock scaling: sum of 100 readings x 2400 / 145000. */
-    return (uint32_t)((uint64_t)sum * 2400 / 145000);
+    /* Three lines Rev.D's own firmware holds (DipStick). */
+    gpio_set(GPIOB, GPIO7);
+    gpio_set_mode(GPIOB, GPIO_MODE_OUTPUT_2_MHZ, GPIO_CNF_OUTPUT_PUSHPULL, GPIO7);
+    gpio_clear(GPIOC, GPIO5 | GPIO12);
+    gpio_set_mode(GPIOC, GPIO_MODE_OUTPUT_2_MHZ, GPIO_CNF_OUTPUT_PUSHPULL, GPIO5 | GPIO12);
+}
+
+/* A reading of so many ADC steps' amplitude; the reference is hundreds. */
+#define STEPS(n) ((n) * 5.6e6)
+
+/* The synthesizers are running when the reference has a signal somewhere above the Si5351's range. */
+static double reference_level(void)
+{
+    static const uint32_t at[] = {300000000, 1000000000, 2000000000};
+    double most = 0;
+    gpio_set(GPIOA, GPIO8);
+    for (int i = 0; i < 3; i++) {
+        set_frequency(at[i]);
+        delay_ms(5);
+        struct cplx v = measure_state(2, 1, 0);
+        if (hypot(v.re, v.im) > most) most = hypot(v.re, v.im);
+    }
+    return most;
+}
+
+/* Neither chip can be read back on these pins, so they are told apart by which set-up gives a signal. Rev.C's
+ * first; if both stay silent it stays with those. */
+static void choose_synth(void)
+{
+    if (reference_level() > STEPS(20)) return;
+    hmc = true;
+    source = SOURCE_NONE;
+    hmc_start();
+    /* With the same commands a Rev.D turns the phase the other way round from a Rev.C (DipStick's issue 116: one
+     * sign is right on its Rev.D and mirrored on owners' Rev.Cs). */
+    detector_init(-1);
+    if (reference_level() > STEPS(20)) return;
+    detector_init(1);
+    hmc = false;
+    source = SOURCE_NONE;
+    adf_start();
 }
 
 /* ---- set-up ---- */
@@ -346,10 +414,8 @@ bool receiver_si5351_ok(void) { return si5351_ok; }
 static void adc_setup(void)
 {
     rcc_periph_clock_enable(RCC_ADC1);
-    rcc_periph_clock_enable(RCC_ADC2);
     rcc_periph_clock_enable(RCC_DMA1);
     gpio_set_mode(GPIOA, GPIO_MODE_INPUT, GPIO_CNF_INPUT_ANALOG, GPIO6);
-    gpio_set_mode(GPIOC, GPIO_MODE_INPUT, GPIO_CNF_INPUT_ANALOG, GPIO0);
 
     /* DMA1 channel 1: ADC1 into the 300-sample ring, round and round. */
     DMA_CPAR(DMA1, DMA_CHANNEL1) = (uint32_t)&ADC_DR(ADC1);
@@ -374,20 +440,6 @@ static void adc_setup(void)
     ADC_CR2(ADC1) = ADC_CR2_ADON | ADC_CR2_CONT | ADC_CR2_DMA | ADC_CR2_EXTTRIG | ADC_CR2_EXTSEL_SWSTART;
     ADC_CR2(ADC1) |= ADC_CR2_SWSTART;
 
-    /* ADC2: single conversions of channel 10 (PC0), long sample time. */
-    ADC_CR1(ADC2) = 0;
-    ADC_SMPR1(ADC2) = ADC_SMPR_SMP_239DOT5CYC << 0;  /* channel 10 */
-    ADC_SQR1(ADC2) = 0;
-    ADC_SQR3(ADC2) = 10;
-    ADC_CR2(ADC2) = ADC_CR2_ADON;
-    delay_ms(1);
-    ADC_CR2(ADC2) |= ADC_CR2_RSTCAL;
-    while (ADC_CR2(ADC2) & ADC_CR2_RSTCAL) {
-    }
-    ADC_CR2(ADC2) |= ADC_CR2_CAL;
-    while (ADC_CR2(ADC2) & ADC_CR2_CAL) {
-    }
-
     /* TIM6: 72 MHz / 2 / 3000 = 12 kHz, one interrupt per IF cycle. */
     rcc_periph_clock_enable(RCC_TIM6);
     TIM_PSC(TIM6) = 1;
@@ -409,18 +461,13 @@ bool receiver_init(void)
     state_pins(0);
     gain_pins(0);
 
-    /* I2C lines: open drain, released high. */
-    gpio_set(GPIOB, SCL | SDA);
-    gpio_set_mode(GPIOB, GPIO_MODE_OUTPUT_2_MHZ, GPIO_CNF_OUTPUT_OPENDRAIN, SCL | SDA);
+    i2c_setup(&bus);
 
     /* ADF4350 bus: data, two clocks, two latches; idle low. */
     gpio_clear(GPIOE, GPIO2 | GPIO3 | GPIO4 | GPIO5 | GPIO6);
     gpio_set_mode(GPIOE, GPIO_MODE_OUTPUT_10_MHZ, GPIO_CNF_OUTPUT_PUSHPULL, GPIO2 | GPIO3 | GPIO4 | GPIO5 | GPIO6);
-    for (int pass = 0; pass < 2; pass++) {  /* the whole list twice, as the stock firmware */
-        for (int chip = 0; chip < 2; chip++) {
-            for (int i = 0; i < 6; i++) adf_write(chip, adf4350_init[chip][i]);
-        }
-    }
+    hmc_select();
+    adf_start();
 
     struct si5351_write w[8];
     int n = si5351_init_plan(w, 8);
@@ -428,5 +475,7 @@ bool receiver_init(void)
 
     detector_init(1);
     adc_setup();
+    battery_setup();
+    choose_synth();
     return si5351_ok;
 }

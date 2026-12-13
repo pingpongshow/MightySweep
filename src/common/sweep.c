@@ -84,7 +84,8 @@ void sweep_store(uint16_t i, uint16_t count, struct cplx a, struct cplx b)
 #define SLOT_SIZE 0x7800u
 #define STANDARD_SIZE (2 * FLASH_PAGE)
 #define CAL_MAGIC 0x314C4143u  /* "CAL1" */
-#define SPLIT_HZ 135000000u    /* the signal source changes here: nothing is interpolated across it */
+static const uint32_t breaks[] = MODEL_BREAKS;  /* the signal source changes here: nothing is interpolated across them */
+#define SPLIT_HZ breaks[0]
 #define SPLIT_POINT 120
 
 struct header {
@@ -109,11 +110,12 @@ static const struct fcplx *standard(int slot, int which)
     return (const struct fcplx *)(const void *)engine_flash_map(slot_address(slot) + FLASH_PAGE + (uint32_t)which * STANDARD_SIZE);
 }
 
+#define at_most(hz) ((hz) < ENGINE_MAX_HZ ? (hz) : ENGINE_MAX_HZ)
 struct cal_range cal_range(int r)
 {
     static const struct cal_range fixed[CAL_THIS] = {
-        {"HF", 1500000, 31000000},        {"VHF/UHF", 48000000, 460000000}, {"800–1300 MHz", 800000000, 1310000000},
-        {"Whole range", 50000, 3000000000u}, {"Cable tests", 200000, 1400000000},
+        {"HF", 1500000, 31000000},        {"VHF/UHF", 48000000, 460000000}, {"800–1300 MHz", 800000000, at_most(1310000000)},
+        {"Whole range", ENGINE_MIN_HZ, ENGINE_MAX_HZ}, {"Cable tests", 200000, at_most(1400000000)},
     };
     if (r >= 0 && r < CAL_THIS) return fixed[r];
     struct cal_range c = {"This sweep", 0, 0};
@@ -124,7 +126,7 @@ struct cal_range cal_range(int r)
     return c;
 }
 
-/* A wide range has SPLIT_POINT points below 135 MHz, closest at the bottom, and the rest above. */
+/* A wide range has SPLIT_POINT points below the first break, closest at the bottom, and the rest above. */
 static bool wide(uint32_t start, uint32_t stop) { return start < 1000000 && stop > 1000000000u; }
 
 static uint32_t grid(uint32_t start, uint32_t stop, uint16_t points, uint16_t i)
@@ -176,7 +178,7 @@ int cal_for(uint32_t a, uint32_t b, bool cable)
     return best;
 }
 
-/* The calibration points on either side of f, and how far between them; both on f's side of 135 MHz. */
+/* The calibration points on either side of f, and how far between them; both on f's side of a break. */
 static bool position(const struct header *h, uint32_t f, uint16_t *i, double *t)
 {
     if (f < h->start || f > h->stop) return false;
@@ -187,14 +189,16 @@ static bool position(const struct header *h, uint32_t f, uint16_t *i, double *t)
         else hi = mid;
     }
     uint32_t a = grid(h->start, h->stop, h->points, lo), b = grid(h->start, h->stop, h->points, (uint16_t)(lo + 1));
-    if (a < SPLIT_HZ && b >= SPLIT_HZ) {
-        if (f < SPLIT_HZ && lo > 0) {
+    for (unsigned k = 0; k < sizeof breaks / sizeof *breaks; k++) {
+        if (a >= breaks[k] || b < breaks[k]) continue;
+        if (f < breaks[k] && lo > 0) {
             b = a;
             a = grid(h->start, h->stop, h->points, --lo);
-        } else if (f >= SPLIT_HZ && lo + 2 < h->points) {
+        } else if (f >= breaks[k] && lo + 2 < h->points) {
             a = b;
             b = grid(h->start, h->stop, h->points, (uint16_t)(++lo + 1));
         }
+        break;
     }
     *i = lo;
     *t = ((double)f - a) / ((double)b - a);
@@ -465,6 +469,9 @@ void cal_host_reset(bool reset)
 
 double port2_typical(uint32_t f)
 {
+#ifndef BOARD_F_V2
+    return 0;  /* nobody has measured this model's */
+#else
     /* Measured on an F V2 (2026-12-13) through half a metre of cable, the cable's loss put back. */
     static const struct { uint32_t khz; float db; } at[] = {
         {50, 3.0f}, {200, 3.6f}, {500, 5.9f}, {1000, 10.15f}, {1400, 13.1f}, {1850, 15.65f}, {2300, 17.05f}, {2600, 17.1f},
@@ -478,4 +485,5 @@ double port2_typical(uint32_t f)
         if (khz <= at[i].khz)
             return at[i - 1].db + (double)(at[i].db - at[i - 1].db) * (khz - at[i - 1].khz) / (at[i].khz - at[i - 1].khz);
     return (double)at[n - 1].db;
+#endif
 }

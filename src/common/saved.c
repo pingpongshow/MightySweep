@@ -157,7 +157,7 @@ int saved_list(struct saved *s, int max)
 
 static size_t line(int k, const struct saved *s, char *b)
 {
-    if (k == 0) return (size_t)fmt(b, "! " FW_NAME " " FW_VERSION ", NanoVNA-F V2\n");
+    if (k == 0) return (size_t)fmt(b, "! " FW_NAME " " FW_VERSION ", " MODEL_NAME "\n");
     if (k == 1) return (size_t)fmt(b, "! %d points, %s\n", s->n, app.cal >= 0 ? "corrected by the analyser" : "raw (not calibrated)");
     if (k == 2)
         return (size_t)fmt(b, "! SET %d %d %d %d %d %d %u %u %d|%s|%s\n", s->tool, s->band, s->coax, s->range, s->pad, s->fixture,

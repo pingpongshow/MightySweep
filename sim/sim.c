@@ -154,6 +154,7 @@ int engine_measure(uint32_t f, bool with_s21, struct reading *r)
         r->clipped = with_s21;
     }
     r->a4 = c_mul(n, a2);
+    if (!MODEL_S21) r->a4 = (struct cplx){0, 0};
     spend(with_s21 ? 13000 : 7000);  /* as measured on the analyser */
     return 0;
 }
@@ -181,6 +182,7 @@ void engine_lcd_probe(int argc, char **argv) { out_line("lcd: simulated"); }
 uint32_t engine_flash_size_kb(void) { return 1024; }
 bool engine_host_connected(void) { return master >= 0; }
 bool engine_si5351_ok(void) { return true; }
+const char *engine_chips(void) { return "Si5351, simulated"; }
 bool engine_crystal_ok(void) { return true; }
 void engine_restart(void) { fprintf(stderr, "sim: restart\n"); }
 static double duty = .7;
@@ -242,6 +244,9 @@ bool engine_drive_read(uint32_t s, uint8_t *buf)
 }
 const char *engine_drive_write_block(uint32_t b, const uint8_t *data)
 {
+#ifndef BOARD_F_V2
+    return "Saving to the drive is not on this model yet";  /* as target/engine_board.c */
+#endif
     if (!drive_block_allowed(b)) return "refused: outside the drive's window";
     memcpy(drive + b * DRIVE_BLOCK, data, DRIVE_BLOCK);
     drive_writes++;

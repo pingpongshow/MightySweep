@@ -6,8 +6,13 @@
 #include <stdbool.h>
 #include <stddef.h>
 
+#include "../common/model.h"
+
 /* The strings it gives. The vendor string is what the Mac software looks for; publishing a
  * firmware that names itself SYSJOINT is a choice to make deliberately (see firmware/README.md). */
+#ifdef BOARD_F
+#define USB_PRODUCT "NanoVNA-F Virtual COMPort"
+#endif
 #ifndef USB_VENDOR
 #define USB_VENDOR "SYSJOINT"
 #endif

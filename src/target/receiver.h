@@ -12,5 +12,7 @@ bool receiver_init(void);
 /* What the display shows: the last frequency measured, and whether the Si5351 answers. */
 uint32_t receiver_last_freq(void);
 bool receiver_si5351_ok(void);
+/* F V2: whether the board turned out to be a Rev.D. */
+bool receiver_rev_d(void);
 
 #endif

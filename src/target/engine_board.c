@@ -52,7 +52,14 @@ bool engine_drive_read(uint32_t sector, uint8_t *buf)
     return true;
 }
 
-const char *engine_drive_write_block(uint32_t block, const uint8_t *data) { return spiflash_write_block(block, data); }
+const char *engine_drive_write_block(uint32_t block, const uint8_t *data)
+{
+#ifdef BOARD_F_V2
+    return spiflash_write_block(block, data);
+#else
+    return "Saving to the drive is not on this model yet";  /* nobody has looked at how its drive is laid out */
+#endif
+}
 
 int engine_getc(void) { return usb_cdc_getc(); }
 

@@ -7,10 +7,10 @@
 # the display, USB and receiver set-up after board_init are not exercised. This proves the link
 # address, the vectors, the hand-over and the C start-up, nothing about the hardware.
 #
-#   tests/qemu_smoke.sh
+#   tests/qemu_smoke.sh [build/f-v3 | build/f]
 set -e
 cd "$(dirname "$0")/.."
-OUT=build
+OUT=${1:-build}
 TOOLCHAIN_BIN=$(ls -d "$HOME"/Applications/arm-gnu-toolchain/arm-gnu-toolchain-*/bin 2>/dev/null | head -1)
 P=${TOOLCHAIN_BIN:+$TOOLCHAIN_BIN/}arm-none-eabi-
 command -v qemu-system-arm >/dev/null || { echo "skip qemu_smoke: qemu-system-arm is not installed"; exit 0; }
@@ -33,7 +33,7 @@ log="$OUT/qemu/gdb.log"
 stops=$(grep -E "^(main|backlight_init|blocking_handler|hard_fault_handler) in section" "$log" | awk '{print $1}' | tr '\n' ' ')
 vtor=$(sed -n 's/^VTOR //p' "$log")
 if [ "$stops" = "main backlight_init " ] && [ "$vtor" = "08010000" ]; then
-    echo "ok   qemu_smoke: handed over, reached main, VTOR 0x$vtor, board_init done without a fault"
+    echo "ok   qemu_smoke $OUT: handed over, reached main, VTOR 0x$vtor, board_init done without a fault"
 else
     echo "FAIL qemu_smoke: stopped at: $stops VTOR: $vtor (see $log)"
     exit 1

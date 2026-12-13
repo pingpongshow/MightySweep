@@ -6,6 +6,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "model.h"
+
 struct cplx {
     double re, im;
 };
@@ -19,7 +21,7 @@ struct reading {
 };
 
 #define ENGINE_MIN_HZ 50000u
-#define ENGINE_MAX_HZ 3000000000u
+#define ENGINE_MAX_HZ MODEL_MAX_HZ
 
 /* The receiver's settling waits after a change of frequency and before port 2, in microseconds:
  * sets them when `set` isn't 0; returns them. */
@@ -68,6 +70,8 @@ const char *engine_drive_write_block(uint32_t block, const uint8_t *data);
 uint8_t engine_buttons(void);
 /* For the Hardware screen: whether the low-band signal chip answers, whether the crystal runs. */
 bool engine_si5351_ok(void);
+/* The signal chips found at the start, in words. */
+const char *engine_chips(void);
 bool engine_crystal_ok(void);
 /* The next byte from the host, or -1 when none has come. */
 int engine_getc(void);

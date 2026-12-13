@@ -1,5 +1,6 @@
 #!/bin/sh
 # make test: everything that can be tested without the analyser.
+#   DIPSTICK=path/to/NanoVNA-DipStick    compares the other models' chip commands with that project's drivers
 #   MIGHTYVNA=path/to/MightyVNA make test     also runs that app's own driver against the simulator
 set -e
 cd "$(dirname "$0")/.."
@@ -12,7 +13,12 @@ python3 tests/values.py build/sim
 python3 tests/apps.py build/sim build/update.bin
 cc -std=c11 -Wall -Wextra -o build/si5351_dump tests/si5351_dump.c src/common/si5351.c
 python3 tests/si5351_ref.py build/si5351_dump
+cc -std=c11 -Wall -Wextra -o build/chips tests/chips.c src/common/hmc830.c src/common/v3_synth.c src/common/f_synth.c src/common/si5351.c -lm
+python3 tests/chips.py build/chips $DIPSTICK
+python3 tests/models.py build/f-v3/sim build/f/sim
 tests/qemu_smoke.sh
+tests/qemu_smoke.sh build/f-v3
+tests/qemu_smoke.sh build/f
 if [ -n "$MIGHTYVNA" ]; then
     export MIGHTYVNA
     SCRATCH=$PWD/build/app-driver

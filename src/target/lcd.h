@@ -25,6 +25,8 @@ void lcd_probe(int argc, char **argv);
 /* The beeper on PA10: TIM1 channel 3, 1 kHz; beeper(true) sounds it until beeper(false). */
 void beeper_init(void);
 void beeper(bool on);
+/* Instead of beeper_init: the pin high for good. */
+void light_not_beeper(void);
 
 /* Backlight on PA2: TIM2 channel 3, 500 Hz, duty 0 to 1. */
 void backlight_init(void);

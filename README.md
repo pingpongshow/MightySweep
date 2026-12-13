@@ -48,9 +48,12 @@ NanoVNA-Saver's command sequence is part of the tests.
 | Model | State |
 |---|---|
 | NanoVNA-F V2, LCD ID 008000, ADF4350/ADF4351-type signal chips (some Rev.C units) | Runs on one unit |
-| NanoVNA-F V2 with other screens or signal chips, F V3, original F, H4 and others | Planned |
+| NanoVNA-F V2 with HMC830-type signal chips (Rev.D) or other screens | Experimental: never run on one |
+| NanoVNA-F V3 (Port 1 only, up to 3 GHz); the original NanoVNA-F (up to 1.3 GHz) | Experimental: build it yourself, never run on one |
+| NanoVNA-H4 | Planned |
 
-**Do not install it on another model.** Units sold under the same name and revision differ inside.
+**Never install one model's file on another**, and read [docs/MODELS.md](docs/MODELS.md) before trying an experimental
+one. Units sold under the same name and revision differ inside. Owners who can test are very welcome.
 
 ## Install, and go back
 

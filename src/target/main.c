@@ -20,11 +20,20 @@ int main(void)
     usb_cdc_init();
     out_set(usb_cdc_write);
     shell_init(commands);
+#ifdef BOARD_F_V3
+    lcd_init(true);  /* its stock firmware always sets the panel up */
+#else
     lcd_init((board_buttons() & BUTTON_RIGHT) != 0);
+#endif
     receiver_init();
     double g[4];
     engine_gains(g, true);
     touch_init();
+#ifdef BOARD_F_V2
+    /* DipStick found the backlight on the beeper's pin on a Rev.D (Rev.C has it on PA2): held high there. */
+    if (receiver_rev_d()) light_not_beeper();
+    else
+#endif
     beeper_init();
     app_init();
     for (;;) {

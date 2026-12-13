@@ -1,11 +1,14 @@
 # Install MightySweep, update it, or go back
 
-You need the NanoVNA-F V2, a USB data cable and a computer. There is no installer: the analyser's own bootloader
+This is for the NanoVNA-F V2. For the F V3 and the original F, which nobody has tried yet, read [MODELS.md](MODELS.md)
+first.
+
+You need the analyser, a USB data cable and a computer. There is no installer: the analyser's own bootloader
 takes one file, `update.bin`.
 
 ## Before you start
 
-**Check the model.** MightySweep 0.2 is for the **SYSJOINT NanoVNA-F V2** only. Open *About* (or watch the start
+**Check the model.** The released file is for the **SYSJOINT NanoVNA-F V2** only. Open *About* (or watch the start
 screen) in the stock firmware and compare:
 
 | | The analyser it was developed on |
@@ -17,7 +20,7 @@ screen) in the stock firmware and compare:
 | Stock firmware before | 0.5.0 |
 
 Units sold under the same name differ inside. If yours shows something else, it may not start properly, and nobody has
-tried it yet. Going back is then your way out, so have the next item ready first. **Never install it on another model.**
+tried it yet, though it is meant to work on a Rev.D ([MODELS.md](MODELS.md)). Going back is then your way out, so have the next item ready first. **Never install it on another model.**
 
 **Get the stock firmware.** Download the NanoVNA-F V2 firmware from [SYSJOINT](https://www.sysjoint.com/) and keep it.
 It is not included here. Its zip holds an `update.bin` too, so keep the two files in separate folders.

@@ -15,7 +15,15 @@ cd MightySweep
 make
 ```
 
-This gives `build/update.bin` and `build/update.bin.sha256`. The build ends with two checks, and deletes an image that
+For the other models, which nobody has run yet ([MODELS.md](MODELS.md)):
+
+```sh
+make BOARD=f-v3   # build/f-v3/update.bin, NanoVNA-F V3
+make BOARD=f      # build/f/update.bin, the original NanoVNA-F
+make boards       # all three
+```
+
+`make` gives `build/update.bin` and `build/update.bin.sha256`. The build ends with two checks, and deletes an image that
 fails them: that it fits its place in memory, and that only one function can write the flash, never the bootloader.
 
 The build date inside is that of the last commit, so the same commit and compiler should give the same file.
@@ -43,10 +51,13 @@ make test
 | `tests/values.py` | Readings of simulated parts against their true values |
 | `tests/apps.py` | The USB commands, as MightyVNA and NanoVNA-Saver send them, and the drive's file system |
 | `tests/si5351_ref.py` | The low-band signal chip's settings against an independent calculation |
+| `tests/chips.py` | What the other models' signal chips and codec are sent, against DipStick's drivers |
+| `tests/models.py` | The other models' firmware on the simulator |
 | `tests/qemu_smoke.sh` | The image starts behind a bootloader (needs `qemu-system-arm`, otherwise skipped) |
 
 `MIGHTYVNA=path/to/MightyVNA make test` adds [MightyVNA](https://github.com/pingpongshow/MightyVNA)'s own driver
-(macOS, with Swift). The tests have only been run on macOS.
+(macOS, with Swift). `DIPSTICK=path/to/NanoVNA-DipStick make test` runs the chip comparison against
+[DipStick](https://github.com/HamRadioDude/NanoVNA-DipStick)'s files themselves instead of recorded results. The tests have only been run on macOS.
 
 None of this can show how a real display, touch panel, receiver or USB port behaves.
 
@@ -57,7 +68,8 @@ None of this can show how a real display, touch panel, receiver or USB port beha
 | Folder | |
 |---|---|
 | `src/common` | Screens, tools, maths, commands and files: no hardware |
-| `src/target` | The NanoVNA-F V2's hardware |
+| `src/common/model.h` | What differs between the models |
+| `src/target` | The hardware; one `receiver_*.c` for each model |
 | `src/common/engine.h` | The line between the two |
 | `sim` | The simulated analyser behind the same line |
 | `tools` | Image checks, font converter |

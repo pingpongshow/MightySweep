@@ -44,8 +44,8 @@ static void cmd_version(int argc, char **argv)
 static void cmd_info(int argc, char **argv)
 {
     /* The first lines keep the stock layout, which software parses. */
-    out_line("Model:        NanoVNA-F_V2");
-    out_line("Frequency:    50k ~ 3GHz");
+    out_line("Model:        " MODEL_ID);
+    out_line("Frequency:    50k ~ " MODEL_MAX_INFO);
     out_line("Build time:   " __DATE__ " - " __TIME__);
     out_line("Firmware:     " FW_NAME " " FW_VERSION);
     out_line("License:      GPL-3.0-or-later");
@@ -56,6 +56,8 @@ static void cmd_info(int argc, char **argv)
     out_str(", flash ");
     out_u32(engine_flash_size_kb());
     out_line(" KB");
+    out_str("Signal chips: ");
+    out_line(engine_si5351_ok() ? engine_chips() : "the Si5351 doesn't answer");
 }
 
 static void cmd_sn(int argc, char **argv)
@@ -303,6 +305,10 @@ static void cmd_cal(int argc, char **argv)
         const char *why = 0;
         for (int k = 0; k < CAL_STANDARDS; k++)
             if (strcmp(argv[0], cal_words[k]) == 0) {
+                if (k >= CAL_THRU && !MODEL_S21) {
+                    out_line("only Port 1 measures on this model");
+                    return;
+                }
                 why = host_standard(k);
                 if (why) out_line(why);
                 return;

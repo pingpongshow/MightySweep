@@ -1,6 +1,6 @@
 # MightySweep manual
 
-For version 0.2 on the NanoVNA-F V2. To put it on the analyser, see [INSTALL.md](INSTALL.md).
+For the NanoVNA-F V2. What is different on the F V3 and the original F is in [MODELS.md](MODELS.md). To put it on the analyser, see [INSTALL.md](INSTALL.md).
 The pictures come from the simulator, with simulated parts.
 
 - [Five-minute start](#five-minute-start)

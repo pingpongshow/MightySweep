@@ -5,8 +5,17 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-/* Takes over from the bootloader: vector table, peripherals back to reset, 72 MHz from the
- * 12 MHz crystal, a 1 kHz tick, the heartbeat on PA8, interrupts on. */
+#include "../common/model.h"
+
+/* The processor's clock: six times the crystal. */
+#ifdef BOARD_F
+#define CPU_HZ 73728000u   /* 12.288 MHz x 6: its codec needs 256 x 48 kHz out of it */
+#else
+#define CPU_HZ 72000000u
+#endif
+
+/* Takes over from the bootloader: vector table, peripherals back to reset, CPU_HZ from the
+ * crystal, a 1 kHz tick, the heartbeat on PA8, interrupts on. */
 void board_init(void);
 /* False when the crystal didn't start: the board then runs from the internal 8 MHz clock and
  * USB can't work. */

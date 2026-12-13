@@ -15,6 +15,7 @@
 #define SETTINGS_VERSION 1
 #define HOST_IDLE_MS 5000
 #define FRAME_MS 60
+#define PORT1_ONLY "On this model only Port 1 measures so far"
 
 struct app app;
 
@@ -46,7 +47,7 @@ static void defaults(struct keep *k)
     memset(k, 0, sizeof *k);
     static const struct { uint32_t a, b, f; uint16_t n; uint8_t avg, tr[4], selected; } d[TOOLS] = {
         {13825000, 14525000, 14175000, 201, 4, {F_SWR, F_R, F_X, F_SMITH}, 0},
-        {1500000, 31000000, 14200000, 401, 4, {F_LOG, F_SWR, F_SMITH, F_S21}, 3},
+        {1500000, 31000000, 14200000, 401, 4, {F_LOG, F_SWR, F_SMITH, MODEL_S21 ? F_S21 : F_PH}, 3},
         {1000000, 200000000, 14000000, 201, 4, {F_LOG, F_SWR, F_SMITH, F_PH}, 0},
         {9000000, 21000000, 14175000, 401, 4, {F_S21, F_LOG, F_SMITH, F_P21}, 0},
         {1500000, 31000000, 3000000, 201, 16, {F_Z, F_R, F_X, F_SMITH}, 0},
@@ -132,6 +133,7 @@ void work_taken(void) { app.data_gen++; }  /* the curves on the screen are worke
 
 static bool needs_s21(void)
 {
+    if (!MODEL_S21) return false;
     if (app.tool == T_FILTER || (app.tool == T_PART && app.k.fixture)) return true;
     if (app.view != V_VNA) return false;
     for (int i = 0; i < 4; i++)
@@ -334,7 +336,7 @@ static const char *set_frequency(int k, double f)
 {
     struct setup *s = cur();
     const bool bad = f < ENGINE_MIN_HZ || f > ENGINE_MAX_HZ;
-    static const char *const limits = "Range is 50 kHz to 3 GHz";
+    static const char *const limits = "Range is 50 kHz to " MODEL_MAX_TEXT;
     if (k == K_SPAN) {
         double c = ((double)s->a + s->b) / 2;
         if (f < 1000 || c - f / 2 < ENGINE_MIN_HZ || c + f / 2 > ENGINE_MAX_HZ) return "That span does not fit here";
@@ -606,8 +608,8 @@ static void cal_next(void)
         app.c.range = 0;
     }
     app.c.step++;
-    if (app.c.step == 3) app.c.ask = true;
-    if (app.c.step == 5) app_do(A_CAL_FINISH, 0);
+    if (app.c.step == 3 && MODEL_S21) app.c.ask = true;
+    if (app.c.step == (MODEL_S21 ? 5 : 3)) app_do(A_CAL_FINISH, 0);
 }
 
 static void cal_poll(void)
@@ -641,6 +643,10 @@ void app_do(enum action a, int arg)
     case A_NONE: break;
     case A_HOME: go(V_HOME); break;
     case A_TOOL:
+        if (arg == T_FILTER && !MODEL_S21) {
+            app_toast(PORT1_ONLY);
+            break;
+        }
         use((enum tool)arg);
         go((enum view)arg);
         app.running = true;
@@ -777,7 +783,7 @@ void app_do(enum action a, int arg)
         break;
     }
     case A_RANGE: {
-        static const uint32_t r[3][2] = {{1500000, 31000000}, {50000000, 450000000}, {50000, 3000000000u}};
+        static const uint32_t r[3][2] = {{1500000, 31000000}, {50000000, 450000000}, {ENGINE_MIN_HZ, ENGINE_MAX_HZ}};
         app_do(A_CLOSE, 0);
         range(r[arg][0], r[arg][1]);
         break;
@@ -899,6 +905,10 @@ void app_do(enum action a, int arg)
         app.data_gen++;
         break;
     case A_FIXTURE:
+        if (!MODEL_S21) {
+            app_toast(PORT1_ONLY);
+            break;
+        }
         app.k.fixture = !app.k.fixture;
         s->compare = 0;
         restart();
