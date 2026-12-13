@@ -10,6 +10,7 @@
 #   make sim             build/sim, the same firmware on a simulated analyser (sim/README.md); BOARD= as above
 #   make test            the tests
 #   make screenshots  the pictures in docs/screenshots
+#   make release      a zip for every model in build/release
 #   make clean
 #
 # The ARM toolchain is taken from ~/Applications/arm-gnu-toolchain if it is there, otherwise from
@@ -79,7 +80,7 @@ ifeq ($(filter $(BOARD),h4 v2),)
 $(OUT)/obj/common/gfx.o $(OUT)/obj/common/tools.o: CFLAGS += -O2
 endif
 
-.PHONY: all boards sim test screenshots clean
+.PHONY: all boards sim test screenshots release clean
 all: $(OUT)/update.bin
 
 boards:
@@ -132,6 +133,9 @@ screenshots: build/sim
 	sed -e '/^find Save$$/,/^find Stop compare$$/d' -e 's#OUT#build/h4/pictures#' docs/screenshots.txt | build/h4/sim
 	cp $(H4_PICTURES:%=build/h4/pictures/%.png) docs/screenshots/h4
 	@python3 tools/shrink_png.py docs/screenshots/h4/*.png
+
+release:
+	tools/release.sh
 
 clean:
 	rm -rf build

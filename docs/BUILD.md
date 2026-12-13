@@ -67,7 +67,7 @@ make test
 
 None of this can show how a real display, touch panel, receiver or USB port behaves.
 
-`make screenshots` redraws the pictures in the documentation.
+`make screenshots` redraws the pictures in the documentation, and `make release` packs the files for every model.
 
 ## Where things are
 

@@ -17,8 +17,7 @@ MightySweep is copyright © 2026 pingpongshow and, for the parts taken from VMAT
 - **V2-DipStick**, <https://github.com/ukbodypilot/NanoVNA-V2-DipStick>: the SAA-2N's display, and what its bootloader
   needs.
 - **AetherVNA** by the AetherSDR project, <https://github.com/aethersdr/AetherVNA> (GPL-3.0-or-later): how the LiteVNA 64
-  measures, its pins and the settings of
-  its chips and display, all found out on the bench, and one unit's touch values.
+  measures, its pins, the settings of its chips and display, and one unit's touch values, all found out on the bench.
 - **NanoVNA-F** by BH5HNU, <https://github.com/flyoob/NanoVNA-F> (GPL-3.0, built on edy555's NanoVNA): the hardware, and the
   original F's tuning plan and codec settings.
 - **SYSJOINT**: the F V2 and F V3 hardware.

@@ -71,7 +71,9 @@ update mode (middle key while switching on) stays available even if a firmware d
 **Experimental: never run on one.** The H4 has no update drive. It takes a new firmware through its processor's own
 update mode (DFU), which no firmware can remove. You need [dfu-util](https://dfu-util.sourceforge.net) on the computer.
 
-1. Switch off, hold the **jog switch pressed in**, and switch on. The screen stays dark: that is the update mode.
+1. Download `MightySweep-<version>-EXPERIMENTAL-NanoVNA-H4.zip` from the
+   [releases page](https://github.com/pingpongshow/MightySweep/releases) and unpack it.
+   Switch off, hold the **jog switch pressed in**, and switch on. The screen stays dark: that is the update mode.
 2. Copy out what is in the analyser now, settings and calibrations included, and keep that file:
 
    ```sh
