@@ -1,11 +1,13 @@
 """Refuses an image that could harm the analyser or that its bootloader would not run.
 
-    python3 check_image.py image.bin image.elf [nm]
+    python3 check_image.py image.bin image.elf [nm [board]]
 
 Fails (exit 1) when:
-- the initial stack pointer is outside 0x20000000-0x2000FFFF (64 KB of RAM);
-- the reset vector is even (not Thumb) or outside the image as loaded at 0x08010000;
-- the image is 229 376 bytes or more: it would reach the stock settings at 0x08048000;
+- the initial stack pointer is outside the RAM (64 KB; the NanoVNA-H4's 32 KB);
+- the reset vector is even (not Thumb) or outside the image as loaded at 0x08010000
+  (the NanoVNA-H4: 0x08000000, the start of its flash; its bootloader is in the processor's ROM);
+- the image is 229 376 bytes or more: it would reach the stock settings at 0x08048000
+  (the NanoVNA-H4: 172 032 bytes, MightySweep's own calibrations at 0x0802A000);
 - the option-byte keys (0x08192A3B, 0x4C5D6E7F) or the address of their register (FLASH_OPTKEYR
   0x40022008) appear anywhere in it, at any alignment: the option bytes are never written;
 - the flash unlock keys (0x45670123, 0xCDEF89AB) or the address of their register (FLASH_KEYR
@@ -21,22 +23,26 @@ import subprocess
 import sys
 
 BASE = 0x08010000
-LIMIT = 0x08048000 - BASE
 WRITER = "flash_write_page"
 
 
-def main(binary, elf, nm="arm-none-eabi-nm"):
+def main(binary, elf, nm="arm-none-eabi-nm", board="f-v2"):
+    global BASE
+    end, top, next_up = 0x08048000, 0x2000FFFF, "the stock settings"
+    if board == "h4":
+        BASE, end, top, next_up = 0x08000000, 0x0802A000, 0x20008000, "its calibrations"
+    limit = end - BASE
     data = open(binary, "rb").read()
     problems = []
     sp, reset = struct.unpack_from("<II", data, 0)
-    if not 0x20000000 <= sp <= 0x2000FFFF:
-        problems.append(f"initial stack pointer 0x{sp:08X} is not in RAM (0x20000000-0x2000FFFF)")
+    if not 0x20000000 <= sp <= top:
+        problems.append(f"initial stack pointer 0x{sp:08X} is not in RAM (0x20000000-0x{top:08X})")
     if not reset & 1:
         problems.append(f"reset vector 0x{reset:08X} is not a Thumb address")
     if not BASE <= (reset & ~1) < BASE + len(data):
         problems.append(f"reset vector 0x{reset:08X} is outside the image")
-    if len(data) >= LIMIT:
-        problems.append(f"image is {len(data)} bytes: it must stay under {LIMIT} (0x08048000 is the stock settings)")
+    if len(data) >= limit:
+        problems.append(f"image is {len(data)} bytes: it must stay under {limit} (0x{end:08X}: {next_up})")
     symbols = subprocess.run([nm, "-S", elf], capture_output=True, text=True, check=True).stdout
     # The one writer, if the image has it: where it lies, literal pool included.
     writers = []

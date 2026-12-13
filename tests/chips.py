@@ -30,6 +30,10 @@ def run(*a): return [] if a[0] is None else subprocess.run([str(x) for x in a], 
 
 
 SAME = {
+    "NanoVNA-H4, SWC5351: tuning": "50d0724eebd7e2c2",
+    "NanoVNA-H4, MS5351: tuning": "7c371197cf26b637",
+    "NanoVNA-H4, Si5351: tuning": "ce43eff6d5268ab2",
+    "NanoVNA-H4: start-up of signal chip and codec": "79e9062f41dfd609",
     "F V2 Rev.D: HMC830 type": "10fb167e7b184cf8",
     "NanoVNA-F: start-up of signal chip and codec": "27fb5c9f2a878702",
     "NanoVNA-F: tuning and gains": "5eb25bf80f6e0018",
@@ -99,5 +103,38 @@ for line in run(chips, "errors", *(g := some(5e4, 3e9, 3000))):
     worst = max(worst, abs(got - want) * 2 ** d)
     if abs(float(x[4])) > 1000 or abs(float(x[2])) > 1.5: check("IF error", False, line)
 check("F V3, MAX2870 type: within half a step of what was asked", worst <= 5064, f"{worst / 1e3:.2f} kHz at the oscillator")
+# The NanoVNA-H4: NanoVNA-D's drivers. The same writes in another order when the band changes: held against each
+# other as what the chips' registers have in them afterwards.
+src = os.path.join(out, "reference-h4")
+os.makedirs(src, exist_ok=True)
+if dip:
+    for name in "si5351.c", "si5351.h", "tlv320aic3204.c": shutil.copy(f"{dip}/{name}", src)
+h4 = build("ref-h4", os.path.join(here, "reference", "h4.c"), f"-I{here}/reference/fake-h4", f"-I{src}")
+
+
+def registers(lines):
+    """Every frequency's registers once it is tuned, with those of the frequencies before."""
+    r, rest = {}, []
+    for x in [*lines, "#"]:
+        w = x.split()
+        if w[0] == "i2c":
+            for k, v in enumerate(w[3:]): r[w[1], int(w[2], 16) + k] = v
+        elif w[0] == "#":
+            if rest: yield rest[0] + " " + " ".join(f"{a}.{b}={v}" for (a, b), v in sorted(r.items())) + " " + " ".join(rest[1:])
+            rest = [x]
+        else: rest.append(x)
+
+
+same("NanoVNA-H4: start-up of signal chip and codec", run(chips, "h4init"), run(h4, "init"))
+edges = [e + d for e in (1000000, 100000000, 120000000, 130000000, 180000000, 300000100, 400000000, 460000000, 588000000, 600000000, 900000300)
+         for d in (-1, 0, 1)]
+for kind, name in enumerate(("Si5351", "MS5351", "SWC5351")):
+    f = [50000, *edges, 1500000000, *some(5e4, 1.5e9, 2000)]
+    each = list(registers(run(chips, "h4each", kind, *f)))
+    same(f"NanoVNA-H4, {name}: tuning", each, list(registers(run(h4, kind, *f))), f" of registers, {len(f)} frequencies")
+    row = list(registers(run(chips, "h4", kind, *f)))
+    bare = lambda x: re.sub(r" (60\.177=\w+|wait \d+|settle \d+)", "", x)
+    check(f"NanoVNA-H4, {name}: the same whatever came before", [bare(x) for x in row] == [bare(x) for x in each])
+
 print("chips:", "all passed" if not failed else f"{failed} failed")
 sys.exit(bool(failed))

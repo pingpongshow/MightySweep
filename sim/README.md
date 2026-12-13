@@ -7,4 +7,6 @@ touch panel and keys. It reads one command per line; the list is at the top of `
 
 gives a serial port at `/tmp/vna` for a computer program. `tests/screens.txt` draws every screen.
 
+`make BOARD=h4 sim` builds `build/h4/sim`, the NanoVNA-H4's; `f-v3` and `f` work the same way.
+
 It can't show how the real display, touch panel, keys, USB or receiver behave.

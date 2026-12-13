@@ -12,6 +12,15 @@
 #define EP_DATA_IN 0x81
 #define EP_COMM 0x82
 #define PACKET 64
+#ifdef BOARD_H4
+#define USB_IRQ NVIC_USB_LP_CAN1_RX0_IRQ
+#define usb_isr usb_lp_can1_rx0_isr
+#define TX_BYTES 1024
+#else
+#define USB_IRQ NVIC_USB_LP_CAN_RX0_IRQ
+#define usb_isr usb_lp_can_rx0_isr
+#define TX_BYTES 2048
+#endif
 
 static usbd_device *dev;
 static volatile bool configured;
@@ -140,7 +149,7 @@ static uint8_t control_buffer[128];
 static volatile uint8_t rx[512];
 static volatile uint16_t rx_head, rx_tail;
 /* Bytes for the host, written by the main loop and sent by the interrupt. */
-static volatile uint8_t tx[2048];
+static volatile uint8_t tx[TX_BYTES];
 static volatile uint16_t tx_head, tx_tail;
 static volatile bool tx_busy;
 
@@ -219,21 +228,34 @@ static void on_reset(void)
     tx_head = tx_tail = 0;
 }
 
-void usb_lp_can_rx0_isr(void) { usbd_poll(dev); }
+void usb_isr(void) { usbd_poll(dev); }
 
 void usb_cdc_init(void)
 {
+#ifdef BOARD_H4
+    /* The pull-up on D+ is always there: the line held low for a moment, so the host sees a fresh device. */
+    gpio_clear(GPIOA, GPIO12);
+    gpio_mode_setup(GPIOA, GPIO_MODE_OUTPUT, GPIO_PUPD_NONE, GPIO12);
+    delay_ms(100);
+    gpio_set_af(GPIOA, GPIO_AF14, GPIO11 | GPIO12);
+    gpio_set_output_options(GPIOA, GPIO_OTYPE_PP, GPIO_OSPEED_100MHZ, GPIO11 | GPIO12);
+#else
     /* PC10 switches the pull-up on D+. Low for a moment first, so the host sees a fresh device. */
     gpio_clear(GPIOC, GPIO10);
     gpio_set_mode(GPIOC, GPIO_MODE_OUTPUT_50_MHZ, GPIO_CNF_OUTPUT_PUSHPULL, GPIO10);
     delay_ms(100);
+#endif
     rcc_periph_clock_enable(RCC_USB);
     dev = usbd_init(&st_usbfs_v1_usb_driver, &device, &config, strings, 3, control_buffer, sizeof control_buffer);
     usbd_register_set_config_callback(dev, set_config);
     usbd_register_reset_callback(dev, on_reset);
-    nvic_set_priority(NVIC_USB_LP_CAN_RX0_IRQ, 0x40);
-    nvic_enable_irq(NVIC_USB_LP_CAN_RX0_IRQ);
+    nvic_set_priority(USB_IRQ, 0x40);
+    nvic_enable_irq(USB_IRQ);
+#ifdef BOARD_H4
+    gpio_mode_setup(GPIOA, GPIO_MODE_AF, GPIO_PUPD_NONE, GPIO11 | GPIO12);
+#else
     gpio_set(GPIOC, GPIO10);  /* as the stock firmware: high, then the host enumerates */
+#endif
 }
 
 bool usb_cdc_configured(void) { return configured; }
@@ -259,9 +281,9 @@ void usb_cdc_write(const char *s, size_t n)
     while (n) {
         uint16_t next = (uint16_t)((tx_head + 1) % sizeof tx);
         if (next == tx_tail) {
-            nvic_disable_irq(NVIC_USB_LP_CAN_RX0_IRQ);
+            nvic_disable_irq(USB_IRQ);
             kick();
-            nvic_enable_irq(NVIC_USB_LP_CAN_RX0_IRQ);
+            nvic_enable_irq(USB_IRQ);
             if (!configured || millis() - waited_from > 200) return;  /* nobody is reading */
             continue;
         }
@@ -270,7 +292,7 @@ void usb_cdc_write(const char *s, size_t n)
         n--;
         waited_from = millis();
     }
-    nvic_disable_irq(NVIC_USB_LP_CAN_RX0_IRQ);
+    nvic_disable_irq(USB_IRQ);
     kick();
-    nvic_enable_irq(NVIC_USB_LP_CAN_RX0_IRQ);
+    nvic_enable_irq(USB_IRQ);
 }

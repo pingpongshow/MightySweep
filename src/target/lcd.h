@@ -6,8 +6,13 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#ifdef BOARD_H4  /* src/target/h4/lcd.c */
+#define LCD_WIDTH 480
+#define LCD_HEIGHT 320
+#else
 #define LCD_WIDTH 800
 #define LCD_HEIGHT 480
+#endif
 
 #define RGB565(r, g, b) ((uint16_t)((((r) & 0xF8) << 8) | (((g) & 0xFC) << 3) | ((b) >> 3)))
 

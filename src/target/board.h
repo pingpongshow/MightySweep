@@ -7,7 +7,7 @@
 
 #include "../common/model.h"
 
-/* The processor's clock: six times the crystal. */
+/* The processor's clock: six times the crystal (the NanoVNA-H4: nine times 8 MHz). */
 #ifdef BOARD_F
 #define CPU_HZ 73728000u   /* 12.288 MHz x 6: its codec needs 256 x 48 kHz out of it */
 #else
@@ -21,12 +21,16 @@ void board_init(void);
  * USB can't work. */
 bool board_has_crystal(void);
 
-/* The three buttons, PC7, PC8 (the middle one) and PC9: bits 0 to 2, set while pressed. */
+/* The three buttons (the H4: its jog switch, src/target/h4/board.c), PC7, PC8 (the middle one) and PC9: bits 0 to 2, set while pressed. */
 #define BUTTON_MIDDLE 2
 /* The side buttons: PC9 is the left one, PC7 the right (found on the bench, 2026-12-12). */
 #define BUTTON_LEFT 4
 #define BUTTON_RIGHT 1
 uint8_t board_buttons(void);
+#ifdef BOARD_H4
+/* Starts the processor again into its ROM bootloader (DFU). */
+void board_dfu(void);
+#endif
 
 uint32_t millis(void);
 /* Microseconds since start (wraps after 71 minutes). */

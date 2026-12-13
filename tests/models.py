@@ -1,6 +1,6 @@
 """The other models' firmware on the simulator: their limits, what they can't do, and a few readings.
 
-    python3 tests/models.py build/f-v3/sim build/f/sim"""
+    python3 tests/models.py build/f-v3/sim build/f/sim build/h4/sim"""
 import os, re, subprocess, sys
 
 failed = 0
@@ -19,7 +19,7 @@ def check(what, ok, detail=""):
 def run(sim, script):
     r = subprocess.run([sim], input=SETUP + script, capture_output=True, text=True)
     if r.returncode: raise SystemExit(f"FAIL the simulator stopped: {r.stderr[-1500:]}")
-    if "over=1" in r.stdout: check("everything fits its screen", False)
+    if "over=1" in r.stdout or "crowded" in r.stdout: check("everything fits its screen", False, [x for x in r.stdout.splitlines() if "over=1" in x or "crowded" in x])
     return r.stdout
 
 
@@ -27,7 +27,7 @@ def steps(*parts): return "".join(f"dut {p}\nfind Measure\nsettle\n" for p in pa
 def swr(text): return next((float(x) for x in re.findall(r"\| (\d+\.\d\d) \|", text)), None)
 
 
-for sim, name, top, s21 in (sys.argv[1], "F_V3", "3GHz", False), (sys.argv[2], "F", "1.3GHz", True):
+for sim, name, top, s21 in (sys.argv[1], "F_V3", "3GHz", False), (sys.argv[2], "F", "1.3GHz", True), (sys.argv[3], "H4", "1.5GHz", True):
     t = run(sim, "send info\nsend cal thru\nsend scan 50000 4000000000 11 1\nsend version\ntext\n")
     check(f"{name}: info names it and its limits", f"Model:        NanoVNA-{name}\n" in t.replace("\r", "") and f"50k ~ {top}" in t)
     check(f"{name}: a through calibration is {'taken' if s21 else 'refused'}", ("only Port 1" in t) != s21)

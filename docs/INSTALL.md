@@ -1,7 +1,7 @@
 # Install MightySweep, update it, or go back
 
-This is for the NanoVNA-F V2. For the F V3 and the original F, which nobody has tried yet, read [MODELS.md](MODELS.md)
-first.
+This is for the NanoVNA-F V2. For the F V3, the original F and the NanoVNA-H4, which nobody has tried yet, read
+[MODELS.md](MODELS.md) first. The H4 is installed [another way](#nanovna-h4).
 
 You need the analyser, a USB data cable and a computer. There is no installer: the analyser's own bootloader
 takes one file, `update.bin`.
@@ -64,6 +64,31 @@ memory for its own calibrations.
 
 MightySweep never writes the bootloader or the processor's option bytes, and the build refuses an image that could. So
 update mode (middle key while switching on) stays available even if a firmware does not start.
+
+## NanoVNA-H4
+
+**Experimental: never run on one.** The H4 has no update drive. It takes a new firmware through its processor's own
+update mode (DFU), which no firmware can remove. You need [dfu-util](https://dfu-util.sourceforge.net) on the computer.
+
+1. Switch off, hold the **jog switch pressed in**, and switch on. The screen stays dark: that is the update mode.
+2. Copy out what is in the analyser now, settings and calibrations included, and keep that file:
+
+   ```sh
+   dfu-util -d 0483:df11 -a 0 -s 0x08000000:262144 -U my-h4-backup.bin
+   ```
+
+   Check that the file is 262 144 bytes long. If this fails, get the H4's firmware from
+   [NanoVNA-D](https://github.com/DiSlord/NanoVNA-D/releases) first, so that you have a way back. Don't go on without one.
+3. Install:
+
+   ```sh
+   dfu-util -d 0483:df11 -a 0 -s 0x08000000:leave -D build/h4/update.bin
+   ```
+
+4. Switch off and on, touch the four crosses, and calibrate.
+
+To go back, do the same with your backup, or with NanoVNA-D's `.bin` file for the H4, in step 3. MightySweep can also
+start the update mode itself: *Display*, *Hardware*, *Update mode*.
 
 ## If something is wrong
 

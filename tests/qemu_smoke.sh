@@ -7,7 +7,10 @@
 # the display, USB and receiver set-up after board_init are not exercised. This proves the link
 # address, the vectors, the hand-over and the C start-up, nothing about the hardware.
 #
-#   tests/qemu_smoke.sh [build/f-v3 | build/f]
+# The NanoVNA-H4's image has no bootloader before it: it starts by itself, on a Cortex-M4F (olimex-stm32-h405),
+# and is followed as far as its first use of a pin: that chip has none where the STM32F303 has them.
+#
+#   tests/qemu_smoke.sh [build/f-v3 | build/f | build/h4]
 set -e
 cd "$(dirname "$0")/.."
 OUT=${1:-build}
@@ -15,25 +18,32 @@ TOOLCHAIN_BIN=$(ls -d "$HOME"/Applications/arm-gnu-toolchain/arm-gnu-toolchain-*
 P=${TOOLCHAIN_BIN:+$TOOLCHAIN_BIN/}arm-none-eabi-
 command -v qemu-system-arm >/dev/null || { echo "skip qemu_smoke: qemu-system-arm is not installed"; exit 0; }
 mkdir -p "$OUT/qemu"
-"${P}gcc" -mcpu=cortex-m3 -mthumb -nostdlib -T tests/qemu_boot_stub.ld -o "$OUT/qemu/stub.elf" tests/qemu_boot_stub.S
 PORT=$((20000 + $$ % 10000))
-qemu-system-arm -M netduino2 -nographic -monitor none -serial none -S -gdb tcp::$PORT \
-    -kernel "$OUT/qemu/stub.elf" -device loader,file="$OUT/update.bin",addr=0x08010000 &
+case $OUT in
+*h4)
+    BASE=08000000 LAST=gpio_mode_setup
+    qemu-system-arm -M olimex-stm32-h405 -nographic -monitor none -serial none -S -gdb tcp::$PORT -kernel "$OUT/firmware.elf" & ;;
+*)
+    BASE=08010000 LAST=backlight_init
+    "${P}gcc" -mcpu=cortex-m3 -mthumb -nostdlib -T tests/qemu_boot_stub.ld -o "$OUT/qemu/stub.elf" tests/qemu_boot_stub.S
+    qemu-system-arm -M netduino2 -nographic -monitor none -serial none -S -gdb tcp::$PORT \
+        -kernel "$OUT/qemu/stub.elf" -device loader,file="$OUT/update.bin",addr=0x08010000 & ;;
+esac
 QEMU=$!
 trap 'kill $QEMU 2>/dev/null' EXIT
 sleep 1
 "${P}gdb" -q -batch -nx "$OUT/firmware.elf" \
     -ex "target remote :$PORT" \
-    -ex "break main" -ex "break blocking_handler" -ex "break hard_fault_handler" -ex "break backlight_init" \
+    -ex "break main" -ex "break blocking_handler" -ex "break hard_fault_handler" -ex "break $LAST" \
     -ex "continue" -ex "printf \"STOP1 %s\\n\", \$_function ? \"\" : \"\"" -ex "info symbol \$pc" \
     -ex "continue" -ex "info symbol \$pc" \
     -ex "printf \"VTOR %08x\\n\", *(unsigned int *)0xE000ED08" \
     -ex "printf \"SP %08x\\n\", \$sp" > "$OUT/qemu/gdb.log" 2>&1 || true
 log="$OUT/qemu/gdb.log"
-stops=$(grep -E "^(main|backlight_init|blocking_handler|hard_fault_handler) in section" "$log" | awk '{print $1}' | tr '\n' ' ')
+stops=$(grep -E "^(main|backlight_init|gpio_mode_setup|blocking_handler|hard_fault_handler) in section" "$log" | awk '{print $1}' | tr '\n' ' ')
 vtor=$(sed -n 's/^VTOR //p' "$log")
-if [ "$stops" = "main backlight_init " ] && [ "$vtor" = "08010000" ]; then
-    echo "ok   qemu_smoke $OUT: handed over, reached main, VTOR 0x$vtor, board_init done without a fault"
+if [ "$stops" = "main $LAST " ] && [ "$vtor" = "$BASE" ]; then
+    echo "ok   qemu_smoke $OUT: handed over, reached main, VTOR 0x$vtor, as far as $LAST without a fault"
 else
     echo "FAIL qemu_smoke: stopped at: $stops VTOR: $vtor (see $log)"
     exit 1

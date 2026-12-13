@@ -10,7 +10,7 @@
 #include <stdint.h>
 #include "engine.h"
 
-#define SWEEP_MAX_POINTS 801
+#define SWEEP_MAX_POINTS MODEL_POINTS
 #define SWEEP_MIN_POINTS 11
 #define SWEEP_MAX_AVERAGING 16
 
@@ -42,7 +42,7 @@ enum { CAL_HF, CAL_VHF, CAL_UHF, CAL_WHOLE, CAL_CABLE, CAL_THIS, CAL_RANGES };
 struct cal_range { const char *name; uint32_t start, stop; };
 /* The fixed ranges; CAL_THIS's start and stop are those of the calibration held, or 0. */
 struct cal_range cal_range(int range);
-#define CAL_MAX_POINTS 401
+#define CAL_MAX_POINTS MODEL_CAL_POINTS
 
 void cal_init(void);              /* finds what the flash holds */
 uint8_t cal_taken(int range);     /* bit per standard; 0: not calibrated */

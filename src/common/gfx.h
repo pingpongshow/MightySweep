@@ -10,20 +10,34 @@ enum color { C_B, C_P, C_P2, C_T, C_M, C_G, C_OK, C_WA, C_NO, C_AC, C_ON, C_T0, 
 enum { THEME_DARK, THEME_DAY, THEME_RED, THEMES };
 enum align { LEFT, CENTER, RIGHT };
 
+/* What everything here is given in: the F family's display. */
 #define GFX_W 800
 #define GFX_H 480
 #define SUB 8            /* curves are in eighths of a pixel */
+/* The display itself. On 480 x 320 all is drawn 0.6 times as big, as wide and as round as on the F's, which comes to
+ * nearly the same size in millimetres; the height left over goes to the two bars, for the finger. */
+#ifdef BOARD_H4
+#define SCREEN_W 480
+#define SCREEN_H 320
+#else
+#define SCREEN_W GFX_W
+#define SCREEN_H GFX_H
+#endif
+/* From the panel's pixels to those, and back (in place). */
+void gfx_from_screen(int *x, int *y);
+void gfx_to_screen(int *x, int *y);
 #define GAP INT16_MIN    /* a trace's missing point */
 
 void gfx_theme(int theme);
 void gfx_begin(void);
 void gfx_end(void);        /* draws what changed */
 void gfx_invalidate(void); /* the next gfx_end draws everything */
-void gfx_row(int y, uint16_t out[GFX_W]);  /* the last frame's row y, drawn again (for capture) */
+void gfx_row(int y, uint16_t out[SCREEN_W]);  /* the last frame's row y (of the display), drawn again (for capture) */
 
 void gfx_rect(int x, int y, int w, int h, enum color c, int radius, int alpha /* 0-32 */);
 void gfx_frame(int x, int y, int w, int h, enum color c, int width, int radius);
 int gfx_width(const struct font *f, const char *s);
+int gfx_font(const struct font *f);  /* its size */
 /* y is the baseline; returns the width. */
 int gfx_text(const struct font *f, int x, int y, enum align a, enum color c, const char *s);
 int gfx_text_alpha(const struct font *f, int x, int y, enum align a, enum color c, int alpha, const char *s);

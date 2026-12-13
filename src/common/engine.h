@@ -77,6 +77,13 @@ bool engine_crystal_ok(void);
 int engine_getc(void);
 /* Starts the analyser again through the bootloader, as switching it on does. */
 void engine_restart(void);
+#ifdef BOARD_H4
+/* Into the processor's update mode (DFU). Which signal chip is fitted: they need other settings and can't be told apart. */
+void engine_dfu(void);
+#define GENERATORS 3
+extern const char *const generator_names[GENERATORS];
+void engine_generator(int kind);
+#endif
 /* The beeper, on until switched off. */
 void engine_beep(bool on);
 /* Backlight duty 0..1. */

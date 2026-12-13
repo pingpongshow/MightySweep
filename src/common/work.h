@@ -6,8 +6,10 @@
 #include <stdint.h>
 #include "drive_window.h"
 #include "flash_window.h"
+#include "model.h"
 
-#define WORK_POINTS 4900  /* three traces and a Smith curve of 801 points, and a comparison */
+/* Three traces and a Smith curve (two numbers a point) of a whole sweep, and a comparison. */
+#define WORK_POINTS (MODEL_POINTS > 401 ? 4900 : 2500)
 union work {
     int16_t curves[WORK_POINTS];
     uint8_t block[DRIVE_BLOCK];

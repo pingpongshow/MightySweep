@@ -13,16 +13,19 @@ func timed<T>(_ body: () throws -> T) rethrows -> (T, Double) {
 }
 func swr(_ g: Complex) -> Double { let m = min(g.magnitude, 0.9999); return (1 + m) / (1 - m) }
 
+// `Check PORT h4`: the simulated NanoVNA-H4.
+let h4 = CommandLine.arguments.contains("h4")
+let (wide, high) = h4 ? (480, 320) : (800, 480)
 let driver = ASCIIShellDriver(portPath: CommandLine.arguments[1])
 var errors: [String] = []
 driver.trafficHandler = { if $0.direction == .error { errors.append($0.text) } }
 do {
     try driver.connect()
     let info = driver.info
-    check("connects and knows the model", info.model.name.contains("F V2") || info.model.name.contains("F_V2"), info.model.name)
+    check("connects and knows the model", h4 ? info.model.name.contains("H4") : info.model.name.contains("F V2") || info.model.name.contains("F_V2"), info.model.name)
     check("firmware version read", info.firmwareVersion == "0.6.0", info.firmwareVersion)
     check("build time read", !info.buildTime.isEmpty, info.buildTime)
-    check("screen size known", info.screen?.width == 800 && info.screen?.height == 480)
+    check("screen size known", info.screen?.width == wide && info.screen?.height == high)
     for c in ["scan", "sweep", "data", "frequencies", "cal", "capture", "vbat", "pause", "resume", "save", "recall"] where !info.supports(c) {
         check("command \(c) offered", false)
     }
@@ -49,7 +52,7 @@ do {
     }
 
     let (shot, s) = try timed { try driver.captureScreen() }
-    check("screenshot", shot.width == 800 && shot.height == 480 && shot.rgba.count == 800 * 480 * 4, String(format: "%.1f s", s))
+    check("screenshot", shot.width == wide && shot.height == high && shot.rgba.count == wide * high * 4, String(format: "%.1f s", s))
 
     // `Check PORT open`: a real analyser with nothing on its ports. Readings only: what follows below
     // replaces the calibration kept in it.
@@ -95,7 +98,8 @@ do {
     _ = try driver.deviceCalibration("off")
     f = try driver.sweep(start: 1_500_000, stop: 31_000_000, points: 101)
     // Raw, the ports joined read about 10 dB high, as on the real analyser.
-    check("cal off gives raw readings", (f.s21.map(\.magnitude).min() ?? 0) > 2)
+    let off = f.s21.map(\.magnitude)
+    check("cal off gives raw readings", h4 ? abs((off.min() ?? 1) - 1) > 0.03 : (off.min() ?? 0) > 2, String(format: "%.2f", off.min() ?? 0))
     _ = try driver.deviceCalibration("on")
     f = try driver.sweep(start: 1_500_000, stop: 31_000_000, points: 101)
     check("cal on corrects again", (f.s21.map(\.magnitude).min() ?? 0) > 0.98)

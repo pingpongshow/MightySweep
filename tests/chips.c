@@ -1,11 +1,13 @@
 /* What the drivers for the other analysers would send to their chips, one write a line, for
  * tests/chips.py to compare with DipStick's drivers.
- *   chips hmc HZ... | f HZ... | v3 0|1 HZ... | v3init 0|1 | finit */
+ *   chips hmc HZ... | f HZ... | v3 0|1 HZ... | v3init 0|1 | finit
+ *   | h4init | h4 KIND HZ... (one after the other) | h4each KIND HZ... (each from the start) */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "../src/common/f_synth.h"
+#include "../src/common/h4_synth.h"
 #include "../src/common/hmc830.h"
 #include "../src/common/v3_synth.h"
 
@@ -68,6 +70,32 @@ int main(int argc, char **argv)
             }
             r0 = r;
             m0 = m;
+        }
+    } else if (!strcmp(what, "h4init")) {
+        uint8_t r, v, p[4];
+        i2c("i2c", 0x60, w, h4_si_init(w));
+        for (int i = 0; h4_codec_init(i, &r, &v); i++) printf("i2c 18 %02x %02x\n", r, v);
+        for (int k = 0; k < 2; k++) {
+            h4_codec_input(k, p);
+            printf("i2c 18 %02x %02x %02x %02x %02x\n", H4_CODEC_INPUT, p[0], p[1], p[2], p[3]);
+        }
+    } else if (!strcmp(what, "h4") || !strcmp(what, "h4each")) {
+        struct h4_state s = {(uint8_t)atoi(argv[2]), -1};
+        for (int i = 3; i < argc; i++) {
+            uint32_t f = (uint32_t)strtoul(argv[i], 0, 10);
+            bool changed;
+            printf("# %u\n", f);
+            if (what[2]) s.band = -1;
+            int n = h4_si_tune(f, &s, w, &changed);
+            if (n > H4_TUNE_WRITES) return 2;
+            if (changed) printf("i2c 18 %02x %02x %02x\n", H4_CODEC_GAIN, h4_gain(&s), h4_gain(&s));
+            i2c("i2c", 0x60, w, n);
+            if (changed) {
+                printf("wait 4000\n");
+                w[0] = h4_si_reset();
+                i2c("i2c", 0x60, w, 1);
+            }
+            printf("settle %d\n", changed ? 2000 : s.band ? 120 : 100);
         }
     } else if (!strcmp(what, "v3init") || !strcmp(what, "v3")) {
         bool lmx = atoi(argv[2]);

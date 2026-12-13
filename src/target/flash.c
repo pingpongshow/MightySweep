@@ -19,7 +19,11 @@
 #define FLASH_SR (*(volatile uint32_t *)0x4002200Cu)
 #define FLASH_CR (*(volatile uint32_t *)0x40022010u)
 #define FLASH_AR (*(volatile uint32_t *)0x40022014u)
+#ifdef BOARD_H4
+#define FLASH_SIZE_KB (*(volatile uint16_t *)0x1FFFF7CCu)  /* STM32F303: RM0316, the same flash registers */
+#else
 #define FLASH_SIZE_KB (*(volatile uint16_t *)0x1FFFF7E0u)  /* the chip's flash size, read-only */
+#endif
 #define DBGMCU_IDCODE (*(volatile uint32_t *)0xE0042000u)  /* the core's ID register, read-only */
 
 /* The 1 MB part on the unit this firmware was brought up on (2026-12-11; its ID matches Artery's
@@ -38,11 +42,16 @@
 uint32_t flash_size_kb(void) { return FLASH_SIZE_KB; }
 
 /* A chip whose flash this writer knows: one that reports 512 KB (the STM32F103xE the board was
- * designed for, and its clones), or the 1 MB part above. Any other is refused. */
+ * designed for, and its clones), or the 1 MB part above. The NanoVNA-H4: the STM32F303xB or xC; the one sold as 128 KB has
+ * the rest too, which is where NanoVNA-D keeps its calibrations on either. Any other is refused. */
 static inline __attribute__((always_inline)) bool known_chip(void)
 {
     uint32_t kb = FLASH_SIZE_KB;
+#ifdef BOARD_H4
+    return (kb == 256 || kb == 128) && (DBGMCU_IDCODE & 0xFFF) == 0x422;
+#else
     return kb == 512 || (kb == 1024 && DBGMCU_IDCODE == KNOWN_1MB_IDCODE);
+#endif
 }
 
 const char *flash_write_page(uint32_t addr, const uint8_t *data)

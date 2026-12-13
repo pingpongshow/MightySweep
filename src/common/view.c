@@ -12,6 +12,21 @@
 
 #define TOP 58
 #define BOTTOM 416
+#ifdef BOARD_H4
+#define SMALL_LINE 19
+#define FLAG_TEXT 21
+#define FIGURE 199
+#define HEADLINE 235
+#define HEADLINE_STEP 25
+#define CARD_NAME 82
+#else
+#define SMALL_LINE 17     /* from one line of small text in a button to the next */
+#define FLAG_TEXT 18      /* a marker's number over its tip */
+#define FIGURE 201        /* the big figure's foot, the line below it, its lines' distance */
+#define HEADLINE 230
+#define HEADLINE_STEP 23
+#define CARD_NAME 84      /* a trace's name on its card */
+#endif
 #define S(x) ((int)((x) * SUB))
 
 struct button buttons[MAX_BUTTONS];
@@ -23,7 +38,17 @@ int app_cross(void);
 
 /* ---- pieces ---- */
 
-static int base(const struct font *f, int middle) { return middle + (f->px * 2 + 2) / 5; }
+static int base(const struct font *f, int middle) { return middle + (gfx_font(f) * 2 + 2) / 5; }
+
+/* A height at y where the display has its own measure for the bars (gfx.h). */
+static int fit(int y, int v)
+{
+#ifdef BOARD_H4
+    return y >= BOTTOM ? (v * 16 + 12) / 25 : y < TOP ? (v * 17 + 11) / 22 : v;
+#else
+    return v;
+#endif
+}
 
 static bool hot(int i) { return app.pressed == i; }
 
@@ -60,10 +85,11 @@ static int btn(int x, int y, int w, int h, enum action act, int arg, int flags, 
 {
     int i = plate(x, y, w, h, act, arg, flags, C_P);
     bool off = flags & B_OFF;
-    int lh = f->px * 23 / 20, small = 17, total = lh + (b ? small : 0) + (c ? small : 0), top = y + (h - total) / 2, cx = x + w / 2;
-    centered(f, cx, base(f, top + lh / 2), off ? C_M : ink(i, C_T), off, a);
-    if (b) centered(&f15, cx, base(&f15, top + lh + small / 2), ink(i, bc), off, b);
-    if (c) centered(&f15, cx, base(&f15, top + lh + small + small / 2), ink(i, cc), off, c);
+    int lh = gfx_font(f) * 23 / 20, small = c && h < 80 ? 17 : SMALL_LINE, total = lh + (b ? small : 0) + (c ? small : 0);
+    int top = y + (h - fit(y, total)) / 2, cx = x + w / 2;
+    centered(f, cx, top + fit(y, base(f, lh / 2)), off ? C_M : ink(i, C_T), off, a);
+    if (b) centered(&f15, cx, top + fit(y, base(&f15, lh + small / 2)), ink(i, bc), off, b);
+    if (c) centered(&f15, cx, top + fit(y, base(&f15, lh + small + small / 2)), ink(i, cc), off, c);
     return i;
 }
 
@@ -218,15 +244,15 @@ static void target(const char *muted, const char *bold, const char *muted2, cons
 
 static void big(const char *v, const char *unit, const char *word, enum color c)
 {
-    int x = 10 + gfx_text(&f92b, 10, 201, LEFT, C_T, v) + 10;
-    if (unit && *unit) x += gfx_text(&f34b, x - 2, 201, LEFT, C_T, unit) + 10;
-    gfx_text(&f26b, x, 201, LEFT, c, word);
+    int x = 10 + gfx_text(&f92b, 10, FIGURE, LEFT, C_T, v) + 10;
+    if (unit && *unit) x += gfx_text(&f34b, x - 2, FIGURE, LEFT, C_T, unit) + 10;
+    gfx_text(&f26b, x, FIGURE, LEFT, c, word);
 }
 
 static void hint_text(const char *head, const char *text, enum color c)
 {
-    int lines = gfx_para(&f20b, 12, 230, 266, 23, 2, c, head);
-    gfx_para(&f17, 12, 231 + lines * 23, 266, 20, lines > 1 ? 2 : 3, C_M, text);
+    int lines = gfx_para(&f20b, 12, HEADLINE, 266, HEADLINE_STEP, 2, c, head);
+    gfx_para(&f17, 12, HEADLINE + 1 + lines * HEADLINE_STEP, 266, 20, lines > 1 ? 2 : 3, C_M, text);
 }
 
 static void facts(const char *const row[3][2])
@@ -442,7 +468,7 @@ static void vna_chart(void)
             if (y < t + 2) y = t + 2;
             gfx_flag(x, y, on ? C_AC : C_M);
             char d[2] = {(char)('1' + i), 0};
-            gfx_text(&f15b, x, y - 18, CENTER, C_T, d);
+            gfx_text(&f15b, x, y - FLAG_TEXT, CENTER, C_T, d);
         }
     }
     if (sm >= 0) smith(530, 270, sm);
@@ -470,7 +496,7 @@ static void v_vna(void)
         bool raw = port2 ? !(app.cal >= 0 && (taken & (1u << CAL_THRU))) : app.cal < 0;
         if (t->on) strcpy(a, formats[t->format].name);
         else fmt(a, "Trace %d", i + 1);
-        int at = x + 8 + gfx_text_alpha(&f18b, x + 8, 84, LEFT, hot(k) ? C_ON : (enum color)(C_T0 + i), alpha, a);
+        int at = x + 8 + gfx_text_alpha(&f18b, x + 8, CARD_NAME, LEFT, hot(k) ? C_ON : (enum color)(C_T0 + i), alpha, a);
         if (t->on && raw) gfx_text(&f15, at + 5, 84, LEFT, hot(k) ? C_ON : C_WA, "raw");
         if (!t->on) {
             strcpy(b, "Off");
@@ -1138,7 +1164,11 @@ static void v_saved(void)
         gfx_text(&f17, 22, yy + 47, LEFT, ink(k, C_M), b);
         gfx_text(&f17, 778, yy + 36, RIGHT, ink(k, C_M), list[i].result);
     }
+#ifdef BOARD_F_V2
     if (!n) empty("No saved sweeps yet. Tap Save in any tool.");
+#else
+    if (!n) empty("Saving is not on this model yet.");
+#endif
     bar(n ? 4 : 1);
     bb(1, A_HOME, 0, 0, "Back", 0);
     if (n) {
@@ -1301,11 +1331,15 @@ static void v_hardware(void)
     ROW("Firmware", C_T);
     extern size_t fmt_hex(char *buf, uint32_t v, int digits);
     h[fmt_hex(h, id, 8)] = 0;
-    fmt(b, "%s, ID %s, %u KB flash", (id & 0xFFFFF000) == 0x70050000 ? "Artery AT32F403A" : (id & 0xFFF) == 0x414 ? "STM32F103 family" : "Unknown",
+    fmt(b, "%s, ID %s, %u KB flash", (id & 0xFFFFF000) == 0x70050000 ? "Artery AT32F403A" : (id & 0xFFF) == 0x414 ? "STM32F103 family" :
+#ifdef BOARD_H4
+        (id & 0xFFF) == 0x422 ? "STM32F303" :
+#endif
+        "Unknown",
         h, (unsigned)engine_flash_size_kb());
     ROW("Processor", C_T);
     h[fmt_hex(h, lcd, 6)] = 0;
-    fmt(b, "ID %s, 800 × 480", h);
+    fmt(b, "ID %s, %d × %d", h, SCREEN_W, SCREEN_H);
     for (char *p = b; *p; p++)  /* the font has no multiplication sign */
         if ((uint8_t)p[0] == 0xC3 && (uint8_t)p[1] == 0x97) {
             *p = 'x';
@@ -1318,10 +1352,15 @@ static void v_hardware(void)
     bool xtal = engine_crystal_ok();
     strcpy(b, xtal ? MODEL_CRYSTAL ", running" : "NOT RUNNING: slow, no USB");
     ROW("Crystal", xtal ? C_OK : C_NO);
+#ifdef BOARD_H4
+    fmt(b, "Set for %s", generator_names[app.k.generator]);
+    ROW("Signal chip kind", C_T);
+#else
     uint16_t drive = engine_drive_id();
     h[fmt_hex(h, drive, 4)] = 0;
     fmt(b, "%s, ID %s, saved sweeps: %d", drive == DRIVE_KNOWN_ID ? "2 MB" : "Unknown", h, saved_count());
     ROW("Drive", drive == DRIVE_KNOWN_ID ? C_T : C_WA);
+#endif
     int mv = (int)engine_battery_mv();
     fmt(b, "%.2f V", mv / 1000.0);
     ROW("Battery", C_T);
@@ -1330,10 +1369,18 @@ static void v_hardware(void)
     if (engine_touch(&rx, &ry)) fmt(b, "%d, %d", rx, ry);
     else strcpy(b, app.k.touch_ok ? "Set up" : "Not set up yet");
     ROW("Touch panel", app.k.touch_ok ? C_T : C_WA);
+#ifdef BOARD_H4
+    bar(4);
+    bb(1, A_HOME, 0, 0, "Back", 0);
+    bb(1, A_TOUCH_SETUP, 0, 0, "Set up touch", 0);
+    bb(1, A_GENERATOR, 0, 0, "Signal chip kind", generator_names[app.k.generator]);
+    bb(1, A_DFU, 0, 0, "Update mode", 0);
+#else
     bar(3);
     bb(1, A_HOME, 0, 0, "Back", 0);
     bb(1, A_TOUCH_SETUP, 0, 0, "Set up touch", 0);
     bb(1, A_BEEP, 0, 0, "Touch click", app.k.beep ? "On" : "Off");
+#endif
 }
 
 static void v_touch(void)

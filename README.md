@@ -50,10 +50,16 @@ NanoVNA-Saver's command sequence is part of the tests.
 | NanoVNA-F V2, LCD ID 008000, ADF4350/ADF4351-type signal chips (some Rev.C units) | Runs on one unit |
 | NanoVNA-F V2 with HMC830-type signal chips (Rev.D) or other screens | Experimental: never run on one |
 | NanoVNA-F V3 (Port 1 only, up to 3 GHz); the original NanoVNA-F (up to 1.3 GHz) | Experimental: build it yourself, never run on one |
-| NanoVNA-H4 | Planned |
+| NanoVNA-H4 (50 kHz to 1.5 GHz), with the same screens redrawn for its 480 × 320 display | Experimental: build it yourself, never run on one |
 
 **Never install one model's file on another**, and read [docs/MODELS.md](docs/MODELS.md) before trying an experimental
 one. Units sold under the same name and revision differ inside. Owners who can test are very welcome.
+
+| | | |
+|---|---|---|
+| ![Antenna on the H4](docs/screenshots/h4/antenna.png) | ![Full VNA on the H4](docs/screenshots/h4/full-vna.png) | ![Cable on the H4](docs/screenshots/h4/cable.png) |
+
+*The NanoVNA-H4's screens, from the simulator.*
 
 ## Install, and go back
 

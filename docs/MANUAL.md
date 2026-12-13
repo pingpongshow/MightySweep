@@ -1,6 +1,6 @@
 # MightySweep manual
 
-For the NanoVNA-F V2. What is different on the F V3 and the original F is in [MODELS.md](MODELS.md). To put it on the analyser, see [INSTALL.md](INSTALL.md).
+For the NanoVNA-F V2. What is different on the F V3, the original F and the NanoVNA-H4 is in [MODELS.md](MODELS.md). To put it on the analyser, see [INSTALL.md](INSTALL.md).
 The pictures come from the simulator, with simulated parts.
 
 - [Five-minute start](#five-minute-start)

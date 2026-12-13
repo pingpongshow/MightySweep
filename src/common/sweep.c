@@ -9,7 +9,7 @@
 #include "storage.h"
 
 struct sweep_settings sweep_now = {1500000, 31000000, 101};
-struct fcplx s11[SWEEP_MAX_POINTS], s21[SWEEP_MAX_POINTS];
+struct fcplx s11[SWEEP_MAX_POINTS] OWN_RAM, s21[SWEEP_MAX_POINTS];
 uint16_t sweep_count;
 bool sweep_clipped;
 
@@ -81,12 +81,11 @@ void sweep_store(uint16_t i, uint16_t count, struct cplx a, struct cplx b)
 /* ---- calibrations in flash ---- */
 
 #define SLOTS 7
-#define SLOT_SIZE 0x7800u
-#define STANDARD_SIZE (2 * FLASH_PAGE)
+#define STANDARD_SIZE ((CAL_MAX_POINTS * 8 + FLASH_PAGE - 1) / FLASH_PAGE * FLASH_PAGE)
 #define CAL_MAGIC 0x314C4143u  /* "CAL1" */
 static const uint32_t breaks[] = MODEL_BREAKS;  /* the signal source changes here: nothing is interpolated across them */
 #define SPLIT_HZ breaks[0]
-#define SPLIT_POINT 120
+#define SPLIT_POINT (CAL_MAX_POINTS > 201 ? 120 : 70)
 
 struct header {
     uint32_t magic, sequence;

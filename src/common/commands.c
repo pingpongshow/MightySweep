@@ -45,6 +45,9 @@ static void cmd_info(int argc, char **argv)
 {
     /* The first lines keep the stock layout, which software parses. */
     out_line("Model:        " MODEL_ID);
+#ifdef MODEL_BOARD
+    out_line("Board:        " MODEL_BOARD);
+#endif
     out_line("Frequency:    50k ~ " MODEL_MAX_INFO);
     out_line("Build time:   " __DATE__ " - " __TIME__);
     out_line("Firmware:     " FW_NAME " " FW_VERSION);
@@ -77,7 +80,7 @@ static void cmd_lcd(int argc, char **argv) { engine_lcd_probe(argc, argv); }
 
 static void cmd_resolution(int argc, char **argv)
 {
-    out_line("800,480");
+    out_line(SCREEN_W == 800 ? "800,480" : "480,320");
 }
 
 static void cmd_pwm(int argc, char **argv)
@@ -132,7 +135,7 @@ static void cmd_sweep(int argc, char **argv)
         return;
     }
     if (n < SWEEP_MIN_POINTS || n > SWEEP_MAX_POINTS) {
-        out_line("sweep points exceeds range 11 - 801");
+        out_line("sweep points exceeds range 11 - " MODEL_POINTS_TEXT "");
         return;
     }
     if (!app_host_range(a, b, (uint16_t)n)) out_line(BUSY);
@@ -179,7 +182,7 @@ static void cmd_scan(int argc, char **argv)
     }
     /* A long sweep arrives in pieces, and the last may hold a point or two: any number will do. */
     if (n > SWEEP_MAX_POINTS) {
-        out_line("sweep points exceeds range 1 - 801");
+        out_line("sweep points exceeds range 1 - " MODEL_POINTS_TEXT "");
         return;
     }
     if (b < a) {
@@ -374,7 +377,7 @@ static void cmd_flash(int argc, char **argv)
         out_line(why ? why : erase);
         return;
     }
-    out_line("flash test: ok, page 0x0807F800 erased, written, read back and erased again");
+    out_line("flash test: ok, page " FLASH_TEST_TEXT " erased, written, read back and erased again");
 }
 
 static void cmd_vbat(int argc, char **argv)
@@ -797,6 +800,27 @@ static void cmd_file(int argc, char **argv)
  * byte goes to the drive: the size (1 KB up to the stock firmware's limit), and in the first piece
  * the stack pointer inside RAM and the reset vector inside the image, as tools/check_image.py does.
  * No byte for UPDATE_WAIT_MS ends it. A refusal is "update: why"; the end, "update: written". */
+#ifdef BOARD_H4
+static void cmd_update(int argc, char **argv) { out_line("update: this model takes new firmware over USB DFU; `dfu` starts that"); }
+static void cmd_dfu(int argc, char **argv)
+{
+    out_line("starting the update mode (DFU)");
+    engine_dfu();
+}
+static void cmd_generator(int argc, char **argv)
+{
+    uint32_t n;
+    if (argc == 1 && number(argv[0], 0, GENERATORS - 1, &n)) {
+        app.k.generator = (uint8_t)n;
+        engine_generator((int)n);
+        app_changed();
+    }
+    out_str("generator [0|1|2], now ");
+    out_u32(app.k.generator);
+    out_char(' ');
+    out_line(generator_names[app.k.generator]);
+}
+#else
 #define UPDATE_PIECE 256u
 #define UPDATE_MAX 229376u
 #define UPDATE_WAIT_MS 3000u
@@ -860,6 +884,8 @@ static void cmd_update(int argc, char **argv)
     out_line("update: written; `restart` installs it");
 }
 
+#endif
+
 /* `restart`: the analyser starts again, through the bootloader (which installs update.bin). */
 static void cmd_restart(int argc, char **argv)
 {
@@ -875,11 +901,11 @@ static void cmd_restart(int argc, char **argv)
  * It is drawn again row by row rather than read back from the display. */
 static void cmd_capture(int argc, char **argv)
 {
-    uint16_t row[GFX_W];
+    uint16_t row[SCREEN_W];
     app_draw();
-    for (int y = 0; y < GFX_H; y++) {
+    for (int y = 0; y < SCREEN_H; y++) {
         gfx_row(y, row);
-        out_write((const char *)row, GFX_W * 2);
+        out_write((const char *)row, SCREEN_W * 2);
     }
 }
 
@@ -908,6 +934,10 @@ const struct shell_cmd commands[] = {
     {"update", "usage: update {size} {crc32}: a new firmware, written as update.bin on the drive", cmd_update},
     {"files", "usage: files: the files on the drive, and the room left", cmd_files},
     {"file", "usage: file read|delete {NAME} | file save: a file on the drive", cmd_file},
+#ifdef BOARD_H4
+    {"dfu", "usage: dfu: the update mode, as with the jog held in while switching on", cmd_dfu},
+    {"generator", "usage: generator [0-2]: which signal chip is fitted: Si5351, MS5351 or SWC5351", cmd_generator},
+#endif
     {"restart", "usage: restart: start again through the bootloader (it installs update.bin)", cmd_restart},
     {"marker", "usage: marker [1-4] [on|off|swr|{index}|freq {Hz}]", cmd_marker},
     {"trace", "usage: trace [0|1|2|3] [logmag|phase|smith|delay|swr|on|off|channel] [{channel}]", cmd_trace},

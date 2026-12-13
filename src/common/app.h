@@ -18,7 +18,7 @@ enum action {
     A_ZOOM, A_RANGE, A_MARKER, A_MARKER_ON, A_MARKER_AUTO, A_MARKER_CENTER, A_POINTS, A_AVERAGE, A_RUN, A_CABLE_RANGE, A_CABLE_UNIT,
     A_COAX, A_LOSS, A_ZO, A_CABLE_BACK, A_ZO_RESET, A_ZO_MEASURE, A_ZO_USE, A_LIMITS_ON, A_LIMIT_LOSS, A_LIMIT_REJ, A_PAD,
     A_ZERO, A_FIXTURE, A_PART_VIEW, A_CAL_START, A_CAL_CANCEL, A_CAL_REDO, A_CAL_MEASURE, A_CAL_USE, A_CAL_SKIP, A_CAL_MORE, A_CAL_FINISH, A_CAL_DONE,
-    A_HARDWARE, A_TOUCH_SETUP, A_BRIGHTNESS, A_BEEP,
+    A_HARDWARE, A_TOUCH_SETUP, A_BRIGHTNESS, A_BEEP, A_GENERATOR, A_DFU,
 };
 
 #define BANDS 20
@@ -42,6 +42,9 @@ struct setup {                 /* one per tool */
 struct keep {                  /* kept over power-off */
     struct setup set[TOOLS];
     uint8_t theme, band, smax, coax, feet, limits_on, loss_half_db, rejection, pad, fixture, part_view, brightness, beep, touch_ok;
+#ifdef BOARD_H4
+    uint8_t generator;
+#endif
     uint16_t cable_range;
     float custom_vf, cursor;
     uint32_t pass_a, pass_b;

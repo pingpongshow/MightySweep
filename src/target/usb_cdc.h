@@ -16,6 +16,9 @@
 #ifndef USB_VENDOR
 #define USB_VENDOR "SYSJOINT"
 #endif
+#ifdef BOARD_H4
+#define USB_PRODUCT "NanoVNA-H4"  /* as NanoVNA-D calls itself there */
+#endif
 #ifndef USB_PRODUCT
 #define USB_PRODUCT "NanoVnaPro Virtual ComPort"
 #endif

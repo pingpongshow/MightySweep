@@ -21,6 +21,7 @@ struct fcplx ref_t(int i)
     return (struct fcplx){m * cosf(a), m * sinf(a)};
 }
 
+#if MODEL_DRIVE
 static int16_t small(float v)
 {
     v *= 16384;
@@ -299,3 +300,12 @@ const char *saved_delete_all(void)
     }
     return 0;
 }
+
+#else  /* nowhere to save to */
+bool saved_read(uint16_t number, struct saved *s) { return false; }
+int saved_list(struct saved *s, int max) { return 0; }
+int saved_count(void) { return 0; }
+const char *saved_write(struct saved *s) { return app.have ? "Saving is not on this model yet" : "Wait for a whole sweep first"; }
+bool saved_load(uint16_t number) { return false; }
+const char *saved_delete_all(void) { return 0; }
+#endif

@@ -1,7 +1,8 @@
-# Font
+# Fonts
 
 The text on the display is **Barlow Semi Condensed**, turned into bitmaps by `tools/fontgen` (`src/common/font_data.c`).
-The bitmaps stay under the font's own licence, below; the rest of the firmware is GPL-3.0-or-later.
+The smaller sizes on the NanoVNA-H4 are **Barlow Condensed** (`src/common/font_data_h4.c`).
+The bitmaps stay under the fonts' own licence, below; the rest of the firmware is GPL-3.0-or-later.
 
 ```
 Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow)

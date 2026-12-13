@@ -64,7 +64,7 @@ void antenna_hint(struct hint *h);
 void tools_update(void);        /* after a sweep */
 
 /* saved.c: sweeps on the drive, and the one compared with. */
-#define REF_POINTS 401
+#define REF_POINTS (MODEL_DRIVE ? 401 : 2)  /* of a saved sweep */
 struct ref {
     uint16_t number, n;
     uint8_t tool;

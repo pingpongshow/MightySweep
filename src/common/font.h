@@ -12,7 +12,7 @@ struct glyph {
 struct font {
     const struct glyph *g;
     const uint8_t *bits;
-    uint8_t px, digits;  /* size; 1: only the digit set "0123456789.>–~−" */
+    uint8_t px, digits;  /* size, in the display's pixels; 1: only the digit set "0123456789.>–~−" */
 };
 extern const struct font f15, f15b, f17, f18, f18b, f20b, f24b, f26b, f34b, f66b, f92b;
 #endif

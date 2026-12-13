@@ -7,6 +7,7 @@
 #include "storage.h"
 #include "work.h"
 
+#if MODEL_DRIVE
 static uint8_t sector[512];
 
 static uint16_t le16(const uint8_t *p) { return (uint16_t)(p[0] | p[1] << 8); }
@@ -469,3 +470,18 @@ const char *drive_delete(const char *name)
     }
     return 0;
 }
+
+#else  /* a model without one */
+#define NONE "This model has no drive"
+const char *drive_info(struct drive_info *d) { return NONE; }
+int drive_list(void (*each)(const char *name, uint32_t size, uint8_t attributes, uint16_t cluster, void *ctx), void *ctx) { return -1; }
+const char *drive_create_begin(const char *name, uint32_t size, uint32_t keep_free) { return NONE; }
+const char *drive_create_write(const uint8_t *data, uint32_t n) { return NONE; }
+const char *drive_create_finish(uint32_t crc) { return NONE; }
+void drive_create_abandon(void) {}
+int32_t drive_free_bytes(void) { return -1; }
+bool drive_has(const char *name) { return false; }
+int32_t drive_read_file(const char *name, void (*out)(const uint8_t *p, uint32_t n)) { return -1; }
+int drive_read_head(const char *name, uint8_t *buf, uint16_t n) { return -1; }
+const char *drive_delete(const char *name) { return NONE; }
+#endif

@@ -4,12 +4,17 @@
 
 #include "engine.h"
 
+#ifdef BOARD_H4
+#define TW 120
+#define CHARS 1800
+#else
 #define TW 160
-#define TH 16
-#define TX (GFX_W / TW)
-#define TY (GFX_H / TH)
-#define ITEMS 300
 #define CHARS 2200
+#endif
+#define TH 16
+#define TX (SCREEN_W / TW)
+#define TY (SCREEN_H / TH)
+#define ITEMS 300
 #define CURVES 10
 
 /* Red and blue rounded, green (which has one bit more) cut off: near black that stays neutral. */
@@ -36,7 +41,7 @@ struct item {
     int16_t x, y, w, h;  /* what it covers; LINE and CIRCLE: their geometry, in eighths */
     int16_t a, b;
 };
-static struct item items[ITEMS];
+static struct item items[ITEMS] OWN_RAM;
 static int n_items;
 static char chars[CHARS];
 static int n_chars;
@@ -71,6 +76,47 @@ void gfx_begin(void)
     overflow = false;
 }
 
+/* ---- from the caller's pixels to the display's ---- */
+
+#ifdef BOARD_H4
+/* 58 rows of top bar become 45, the 358 of the middle 215, the 64 of the buttons 60. */
+static int scaled(int v, int num, int den) { return v >= 0 ? (v * num + den / 2) / den : -((-v * num + den / 2) / den); }
+static int down(int y, int unit)
+{
+    if (y < 58 * unit) return scaled(y, 45, 58);
+    if (y < 416 * unit) return 45 * unit + scaled(y - 58 * unit, 3, 5);
+    return 260 * unit + scaled(y - 416 * unit, 60, 64);
+}
+static int px_x(int x) { return scaled(x, 3, 5); }
+static int px_y(int y) { return down(y, 1); }
+static int sub_x(int x) { return scaled(x, 3, 5); }       /* eighths */
+static int sub_y(int y) { return y == GAP ? GAP : down(y, SUB); }
+static int length(int v) { return v > 0 && v < 2 ? v : scaled(v, 3, 5); }
+static int stroke(int v) { return scaled(v, 2, 3); }      /* lines a little thicker than to scale */
+static int back(int v) { return (v * 5 + 2) / 3; }
+void gfx_from_screen(int *x, int *y)
+{
+    *x = scaled(*x, 5, 3);
+    *y = *y < 45 ? scaled(*y, 58, 45) : *y < 260 ? 58 + scaled(*y - 45, 5, 3) : 416 + scaled(*y - 260, 64, 60);
+}
+#else
+static int px_x(int x) { return x; }
+static int px_y(int y) { return y; }
+static int sub_x(int x) { return x; }
+static int sub_y(int y) { return y; }
+static int length(int v) { return v; }
+static int stroke(int v) { return v; }
+static int back(int v) { return v; }
+void gfx_from_screen(int *x, int *y) { (void)x, (void)y; }
+#endif
+void gfx_to_screen(int *x, int *y)
+{
+    *x = px_x(*x);
+    *y = px_y(*y);
+}
+int gfx_font(const struct font *f) { return f->digits ? back(f->px) - 1 * (SCREEN_W != GFX_W) : back(f->px); }
+
+/* What the callers give, here in the display's pixels. */
 static struct item *add(enum op op, int x, int y, int w, int h, enum color c, int alpha)
 {
     static struct item spare;
@@ -86,47 +132,54 @@ static struct item *add(enum op op, int x, int y, int w, int h, enum color c, in
 void gfx_rect(int x, int y, int w, int h, enum color c, int radius, int alpha)
 {
     if (w <= 0 || h <= 0) return;
-    add(RECT, x, y, w, h, c, alpha)->k = (uint8_t)radius;
+    int l = px_x(x), t = px_y(y), r = px_x(x + w), b = px_y(y + h);
+    add(RECT, l, t, r > l ? r - l : 1, b > t ? b - t : 1, c, alpha)->k = (uint8_t)length(radius);
 }
 
 void gfx_frame(int x, int y, int w, int h, enum color c, int width, int radius)
 {
-    struct item *i = add(FRAME, x, y, w, h, c, 32);
-    i->k = (uint8_t)radius;
-    i->a = (int16_t)width;
+    int l = px_x(x), t = px_y(y);
+    struct item *i = add(FRAME, l, t, px_x(x + w) - l, px_y(y + h) - t, c, 32);
+    i->k = (uint8_t)length(radius);
+    i->a = (int16_t)stroke(width);
 }
 
 void gfx_dash_h(int x, int y, int w, enum color c, int width, int on, int off)
 {
-    struct item *i = add(DASH, x, y, w, width, c, 32);
-    i->a = (int16_t)on;
-    i->b = (int16_t)off;
+    int l = px_x(x);
+    struct item *i = add(DASH, l, px_y(y), px_x(x + w) - l, stroke(width), c, 32);
+    i->a = (int16_t)length(on);
+    i->b = (int16_t)length(off);
 }
 
 void gfx_dash_v(int x, int y, int h, enum color c, int width, int on, int off)
 {
-    struct item *i = add(DASH, x, y, width, h, c, 32);
-    i->a = (int16_t)on;
-    i->b = (int16_t)off;
+    int t = px_y(y);
+    struct item *i = add(DASH, px_x(x), t, stroke(width), px_y(y + h) - t, c, 32);
+    i->a = (int16_t)length(on);
+    i->b = (int16_t)length(off);
     i->k = 1;
 }
 
-void gfx_line(int x0, int y0, int x1, int y1, int width, enum color c) { add(LINE, x0, y0, x1, y1, c, 32)->a = (int16_t)width; }
+void gfx_line(int x0, int y0, int x1, int y1, int width, enum color c) 
+{
+    add(LINE, sub_x(x0), sub_y(y0), sub_x(x1), sub_y(y1), c, 32)->a = (int16_t)stroke(width);
+}
 
 void gfx_circle(int cx, int cy, int r, int width, enum color c, bool clipped)
 {
-    struct item *i = add(CIRCLE, cx, cy, r, width, c, 32);
+    struct item *i = add(CIRCLE, sub_x(cx), sub_y(cy), sub_x(r), stroke(width), c, 32);
     i->k = clipped;
 }
 
 void gfx_clip_circle(int cx, int cy, int r)
 {
-    clip.cx = (int16_t)cx;
-    clip.cy = (int16_t)cy;
-    clip.r = (int16_t)r;
+    clip.cx = (int16_t)sub_x(cx);
+    clip.cy = (int16_t)sub_y(cy);
+    clip.r = (int16_t)sub_x(r);
 }
 
-void gfx_flag(int x, int y, enum color c) { add(FLAG, x - 10, y - 16, 20, 17, c, 32); }
+void gfx_flag(int x, int y, enum color c) { add(FLAG, px_x(x) - 10, px_y(y) - 16, 20, 17, c, 32); }
 
 /* ---- text ---- */
 
@@ -162,20 +215,24 @@ static int advance(const struct font *f, int g)
     return f->g[g - 1].adv - (f->digits ? f->px * 16 / 50 : 0);  /* the big figures sit closer */
 }
 
-int gfx_width(const struct font *f, const char *s)
+static int drawn_width(const struct font *f, const char *s)
 {
     int w = 0;
     for (int g; (g = next_glyph(&s, f->digits));) w += advance(f, g);
     return (w + 8) >> 4;
 }
 
+int gfx_width(const struct font *f, const char *s) { return back(drawn_width(f, s)); }
+
 int gfx_text_alpha(const struct font *f, int x, int y, enum align a, enum color c, int alpha, const char *s)
 {
-    int w = gfx_width(f, s), at = n_chars;
+    int w = drawn_width(f, s), at = n_chars;
+    x = px_x(x);
+    y = px_y(y);
     x -= a == CENTER ? w / 2 : a == RIGHT ? w : 0;
     if (n_chars + (int)strlen(s) + 1 > CHARS) {
         overflow = true;
-        return w;
+        return back(w);
     }
     for (int g; (g = next_glyph(&s, f->digits));) chars[n_chars++] = (char)g;
     chars[n_chars++] = 0;
@@ -184,7 +241,7 @@ int gfx_text_alpha(const struct font *f, int x, int y, enum align a, enum color 
         if (fonts[k] == f) i->k = (uint8_t)k;
     i->a = (int16_t)at;
     i->b = (int16_t)y;
-    return w;
+    return back(w);
 }
 
 int gfx_text(const struct font *f, int x, int y, enum align a, enum color c, const char *s)
@@ -235,6 +292,9 @@ static struct item *curve(enum op op, const int16_t *p, int n, int x0, int x1, i
 
 void gfx_trace(const int16_t *y, int n, int x0, int x1, int width, enum color c, int alpha, bool dashed)
 {
+    x0 = sub_x(x0);
+    x1 = sub_x(x1);
+    width = stroke(width);
     int lo = INT16_MAX, hi = INT16_MIN;
     for (int i = 0; i < n; i++) {
         if (y[i] == GAP) continue;
@@ -242,6 +302,8 @@ void gfx_trace(const int16_t *y, int n, int x0, int x1, int width, enum color c,
         if (y[i] > hi) hi = y[i];
     }
     if (hi < lo) return;
+    lo = sub_y(lo);
+    hi = sub_y(hi);
     struct item *i = curve(TRACE, y, n, x0, x1, width, (lo - width) / SUB - 1, (hi + width) / SUB + 2, c, alpha);
     if (!i) return;
     i->k = (uint8_t)width;
@@ -258,6 +320,11 @@ void gfx_curve(const int16_t *xy, int n, int width, enum color c, int alpha)
         if (y < y0) y0 = y;
         if (y > y1) y1 = y;
     }
+    x0 = sub_x(x0);
+    x1 = sub_x(x1);
+    y0 = sub_y(y0);
+    y1 = sub_y(y1);
+    width = stroke(width);
     struct item *i = curve(CURVE, xy, n, x0, x1, width, (y0 - width) / SUB - 1, (y1 + width) / SUB + 2, c, alpha);
     if (i) i->k = (uint8_t)width;
 }
@@ -267,7 +334,8 @@ void gfx_area(const int16_t *y, int n, int x0, int x1, int bottom, enum color c,
     int lo = INT16_MAX;
     for (int i = 0; i < n; i++)
         if (y[i] != GAP && y[i] < lo) lo = y[i];
-    struct item *i = curve(AREA, y, n, x0, x1, 0, lo / SUB, bottom, c, alpha);
+    bottom = px_y(bottom);
+    struct item *i = curve(AREA, y, n, sub_x(x0), sub_x(x1), 0, sub_y(lo) / SUB, bottom, c, alpha);
     if (i) i->b = (int16_t)bottom;
 }
 
@@ -470,11 +538,11 @@ static void draw_curve(const struct item *i, uint16_t c)
         span(q, i->k, &a, &b);
         for (int k = a; k < b; k++) {
             if (q->p[k] == GAP || q->p[k + 1] == GAP) continue;
-            segment(curve_x(q, k) - ox, q->p[k] - oy, curve_x(q, k + 1) - ox, q->p[k + 1] - oy, i->k);
+            segment(curve_x(q, k) - ox, sub_y(q->p[k]) - oy, curve_x(q, k + 1) - ox, sub_y(q->p[k + 1]) - oy, i->k);
         }
     } else {
         for (int k = 0; k + 1 < q->n; k++)
-            segment(q->p[2 * k] - ox, q->p[2 * k + 1] - oy, q->p[2 * k + 2] - ox, q->p[2 * k + 3] - oy, i->k);
+            segment(sub_x(q->p[2 * k]) - ox, sub_y(q->p[2 * k + 1]) - oy, sub_x(q->p[2 * k + 2]) - ox, sub_y(q->p[2 * k + 3]) - oy, i->k);
     }
     paint_mask(c, i->alpha, i->op == TRACE && i->b);
 }
@@ -491,7 +559,7 @@ static void draw_area(const struct item *i, uint16_t c)
             span(q, 0, &k, &b);
         }
         while (k < q->n - 2 && curve_x(q, k + 1) < at) k++;
-        int xa = curve_x(q, k), xb = curve_x(q, k + 1), ya = q->p[k], yb = q->p[k + 1];
+        int xa = curve_x(q, k), xb = curve_x(q, k + 1), ya = sub_y(q->p[k]), yb = sub_y(q->p[k + 1]);
         if (ya == GAP || yb == GAP) continue;
         int y = (ya + (xb > xa ? (yb - ya) * (at - xa) / (xb - xa) : 0)) / SUB - ty;
         for (y = y < 0 ? 0 : y; y < th && y + ty < i->b; y++) blend(&px[y * TW + x], c, i->alpha);
@@ -540,11 +608,16 @@ static void draw_circle(const struct item *i, uint16_t c)
 
 static void draw_flag(const struct item *i, uint16_t c)
 {
-    int tip = i->y + 16, mid = i->x + 10;  /* 18 wide at the top, 15 high */
+#ifdef BOARD_H4
+    enum { HIGH = 11, WIDE = 13 };
+#else
+    enum { HIGH = 15, WIDE = 18 };
+#endif
+    int tip = i->y + 16, mid = i->x + 10;
     for (int y = 0; y < th; y++) {
         int up = tip - (y + ty);
-        if (up <= 0 || up > 15) continue;
-        int half = up * 8 * 9 / 15 - 2;
+        if (up <= 0 || up > HIGH) continue;
+        int half = up * 4 * WIDE / HIGH - 2;
         for (int x = 0; x < TW; x++) {
             int d = (x + tx - mid) * 8 + 4;
             if (d < 0) d = -d;
@@ -655,7 +728,7 @@ void gfx_end(void)
     all = false;
 }
 
-void gfx_row(int y, uint16_t out[GFX_W])
+void gfx_row(int y, uint16_t out[SCREEN_W])
 {
     th = 1;
     ty = y;
@@ -685,6 +758,45 @@ int gfx_string(int i, char *out, int size, int *x, int *y)
     out[n] = 0;
     *x = items[i].x + items[i].w / 2;
     *y = items[i].b - 4;
+    gfx_from_screen(x, y);
     return 1;
+}
+
+/* For its check of the layouts: the k-th pair of texts that run into each other, or text (j = -1) that leaves the
+ * display or the plate it is on. False when there is none. */
+bool gfx_crowded(int k, int *a, int *b);
+static bool covers(const struct item *r, const struct item *t)
+{
+    return r->op == RECT && r->x <= t->x + 2 && r->y <= t->b - 3 && r->x + r->w >= t->x + t->w - 4 && r->y + r->h >= t->b;
+}
+bool gfx_crowded(int k, int *a, int *b)
+{
+    for (int i = 0; i < n_items; i++) {
+        const struct item *t = &items[i];
+        if (t->op != TEXT) continue;
+        bool hidden = false;
+        for (int j = i + 1; j < n_items; j++) hidden |= covers(&items[j], t);
+        if (hidden) continue;
+        const int l = t->x + 2, r = t->x + t->w - 4, up = t->b - fonts[t->k]->px * 7 / 10, mid = (l + r) / 2;
+        int on = -1;
+        for (int j = 0; j < i; j++) {
+            const struct item *q = &items[j];
+            if (q->op == RECT && q->x <= mid && q->x + q->w > mid && q->y <= t->b - 3 && q->y + q->h > t->b - 3) on = q->k ? j : -1;
+        }
+        *a = i;
+        *b = -1;
+        if ((l < 0 || r > SCREEN_W || up < 0 || t->b > SCREEN_H) && k-- == 0) return true;
+        if (on >= 0 && (l < items[on].x + 1 || r > items[on].x + items[on].w - 1 || up < items[on].y || t->b > items[on].y + items[on].h) && k-- == 0)
+            return true;
+        for (int j = 0; j < i; j++) {
+            const struct item *q = &items[j];
+            if (q->op != TEXT || q->x + q->w - 4 <= l || q->x + 2 >= r || q->b - fonts[q->k]->px * 7 / 10 >= t->b || q->b <= up) continue;
+            bool gone = false;
+            for (int m = j + 1; m < i; m++) gone |= covers(&items[m], q);
+            *b = j;
+            if (!gone && k-- == 0) return true;
+        }
+    }
+    return false;
 }
 #endif

@@ -176,10 +176,15 @@ uint32_t engine_settle_us(uint32_t set)
 static uint32_t battery = 3960;
 uint32_t engine_battery_mv(void) { return battery; }
 void engine_uid(char out[25]) { strcpy(out, "000000000000000000000000"); }
+#ifdef BOARD_H4
+uint32_t engine_mcu_idcode(void) { return 0x10016422; }
+uint32_t engine_flash_size_kb(void) { return 256; }
+#else
 uint32_t engine_mcu_idcode(void) { return 0x70050344; }
+uint32_t engine_flash_size_kb(void) { return 1024; }
+#endif
 uint32_t engine_lcd_id(void) { return 0x008000; }
 void engine_lcd_probe(int argc, char **argv) { out_line("lcd: simulated"); }
-uint32_t engine_flash_size_kb(void) { return 1024; }
 bool engine_host_connected(void) { return master >= 0; }
 bool engine_si5351_ok(void) { return true; }
 const char *engine_chips(void) { return "Si5351, simulated"; }
@@ -188,6 +193,11 @@ void engine_restart(void) { fprintf(stderr, "sim: restart\n"); }
 static double duty = .7;
 void engine_backlight(double d) { duty = d; }
 double engine_backlight_duty(void) { return duty; }
+#ifdef BOARD_H4
+const char *const generator_names[GENERATORS] = {"Si5351", "MS5351", "SWC5351"};
+void engine_generator(int kind) { (void)kind; }
+void engine_dfu(void) { fprintf(stderr, "sim: update mode\n"); }
+#endif
 static int beeps;
 void engine_beep(bool on) { beeps += on; }
 
@@ -257,7 +267,7 @@ const char *engine_drive_write_block(uint32_t b, const uint8_t *data)
 
 /* ---- display, touch, keys ---- */
 
-static uint16_t screen[GFX_H][GFX_W];
+static uint16_t screen[SCREEN_H][SCREEN_W];
 void engine_screen_blit(uint16_t x, uint16_t y, uint16_t w, uint16_t h, const uint16_t *px)
 {
     for (int j = 0; j < h; j++) memcpy(&screen[y + j][x], px + j * w, 2u * w);
@@ -270,8 +280,14 @@ bool engine_touch(uint16_t *rx, uint16_t *ry)
 {
     if (!finger) return false;
     /* The panel the default coefficients are for, a little off. */
+#ifdef BOARD_H4
+    const double a = 9098, b = 0, c = -2408664, d = 0, e = 6754, g = -3442834, det = a * e - b * d;
+#else
     const double a = -13155, b = -83, c = 53115002, d = -117, e = 8285, g = -860808, det = a * e - b * d;
-    double u = fx * 65536.0 - c, v = fy * 65536.0 - g;
+#endif
+    int sx = fx, sy = fy;
+    gfx_to_screen(&sx, &sy);
+    double u = sx * 65536.0 - c, v = sy * 65536.0 - g;
     *rx = (uint16_t)((u * e - b * v) / det + 6 + noise() * 3);
     *ry = (uint16_t)((a * v - d * u) / det - 5 + noise() * 3);
     return true;
@@ -343,21 +359,21 @@ static void shot(const char *file)
         perror(file);
         exit(1);
     }
-    enum { ROW = 1 + GFX_W * 3 };
-    static uint8_t z[2 + GFX_H * (5 + ROW) + 4];
+    enum { ROW = 1 + SCREEN_W * 3 };
+    static uint8_t z[2 + SCREEN_H * (5 + ROW) + 4];
     size_t n = 0;
     uint32_t a = 1, b = 0;
     z[n++] = 0x78;
     z[n++] = 1;
-    for (int y = 0; y < GFX_H; y++) {
-        z[n++] = y == GFX_H - 1;
+    for (int y = 0; y < SCREEN_H; y++) {
+        z[n++] = y == SCREEN_H - 1;
         z[n++] = ROW & 255;
         z[n++] = ROW >> 8;
         z[n++] = (uint8_t)~(ROW & 255);
         z[n++] = (uint8_t)~(ROW >> 8);
         uint8_t *row = z + n;
         z[n++] = 0;
-        for (int x = 0; x < GFX_W; x++) {
+        for (int x = 0; x < SCREEN_W; x++) {
             uint16_t c = screen[y][x];
             z[n++] = (uint8_t)((c >> 11) * 255 / 31);
             z[n++] = (uint8_t)((c >> 5 & 63) * 255 / 63);
@@ -372,7 +388,7 @@ static void shot(const char *file)
     z[n++] = (uint8_t)b;
     z[n++] = (uint8_t)(a >> 8);
     z[n++] = (uint8_t)a;
-    static const uint8_t ihdr[13] = {0, 0, GFX_W >> 8, GFX_W & 255, 0, 0, GFX_H >> 8, GFX_H & 255, 8, 2, 0, 0, 0};
+    static const uint8_t ihdr[13] = {0, 0, SCREEN_W >> 8, SCREEN_W & 255, 0, 0, SCREEN_H >> 8, SCREEN_H & 255, 8, 2, 0, 0, 0};
     fwrite("\x89PNG\r\n\x1a\n", 1, 8, f);
     chunk(f, "IHDR", ihdr, 13);
     chunk(f, "IDAT", z, (uint32_t)n);
@@ -418,6 +434,7 @@ static void tap(int x, int y)
 
 /* For `find`: the strings drawn over each button. */
 int gfx_string(int i, char *out, int size, int *x, int *y);
+bool gfx_crowded(int k, int *a, int *b);
 static void find(const char *text)
 {
     char s[200];
@@ -557,6 +574,13 @@ int main(void)
             run(100);
             app_draw();
             shot(v);
+            for (int k = 0; gfx_crowded(k, &a, &b); k++) {
+                char t[200], u[200] = "its place";
+                int x, y;
+                gfx_string(a, t, sizeof t, &x, &y);
+                if (b >= 0) gfx_string(b, u, sizeof u, &x, &y);
+                printf("crowded in %s: \"%s\" and %s\n", strrchr(v, '/') ? strrchr(v, '/') + 1 : v, t, u);
+            }
         } else if (!strcmp(w, "raw")) keep(v, screen, sizeof screen);
         else if (!strcmp(w, "send")) {
             for (; *v; v++) {

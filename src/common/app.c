@@ -81,8 +81,13 @@ static void defaults(struct keep *k)
     k->pass_b = 14350000;
     k->brightness = 70;
     k->beep = 1;
-    /* One F V2's touch panel: close enough to find the buttons until this one is set up. */
-    static const int32_t touch[6] = {-13155, -83, 53115002, -117, 8285, -860808};
+    /* Close enough to find the buttons until this one's panel is set up. */
+#ifdef BOARD_H4
+    /* NanoVNA-D's: 380, 665 read at 16 pixels from the top left corner, 3600, 3450 at 16 from the bottom right one. */
+    static const int32_t touch[6] = {9098, 0, -2408664, 0, 6754, -3442834};
+#else
+    static const int32_t touch[6] = {-13155, -83, 53115002, -117, 8285, -860808};  /* one F V2's */
+#endif
     memcpy(k->touch, touch, sizeof touch);
 }
 
@@ -818,7 +823,7 @@ void app_do(enum action a, int arg)
         break;
     }
     case A_POINTS:
-        s->n = s->n < 101 ? 101 : s->n < 201 ? 201 : s->n < 401 ? 401 : s->n < 801 ? 801 : 51;
+        s->n = s->n < 101 ? 101 : s->n < 201 ? 201 : s->n < 401 ? 401 : s->n < SWEEP_MAX_POINTS ? SWEEP_MAX_POINTS : 51;
         restart();
         break;
     case A_AVERAGE:
@@ -980,6 +985,20 @@ void app_do(enum action a, int arg)
         engine_backlight(app.k.brightness / 100.0);
         break;
     case A_BEEP: app.k.beep = !app.k.beep; break;
+#ifdef BOARD_H4
+    case A_GENERATOR:
+        app.k.generator = (uint8_t)((app.k.generator + 1) % GENERATORS);
+        engine_generator(app.k.generator);
+        restart();
+        break;
+    case A_DFU:
+        app_toast("Update mode: the display stays as it is. Switch off and on to leave it.");
+        app_draw();
+        engine_dfu();
+        break;
+#else
+    case A_GENERATOR: case A_DFU: break;
+#endif
     }
 }
 
@@ -1158,17 +1177,23 @@ static void touch_solve(void)
         return;
     }
     int32_t c[6];
+    int at[4][2];                                    /* where the crosses are on the display */
+    for (int i = 0; i < 4; i++) {
+        at[i][0] = cross[i][0];
+        at[i][1] = cross[i][1];
+        gfx_to_screen(&at[i][0], &at[i][1]);
+    }
     for (int k = 0; k < 2; k++) {
-        int64_t u[3] = {cross[0][k], cross[1][k], cross[2][k]};
+        int64_t u[3] = {at[0][k], at[1][k], at[2][k]};
         int64_t p = ((u[0] - u[2]) * (y[1] - y[2]) - (u[1] - u[2]) * (y[0] - y[2])) * 65536 / d;
         int64_t q = ((x[0] - x[2]) * (u[1] - u[2]) - (x[1] - x[2]) * (u[0] - u[2])) * 65536 / d;
         c[3 * k] = (int32_t)p;
         c[3 * k + 1] = (int32_t)q;
         c[3 * k + 2] = (int32_t)(u[0] * 65536 - p * x[0] - q * y[0]);
     }
-    int32_t ex = (int32_t)(((int64_t)c[0] * cross_raw[3][0] + (int64_t)c[1] * cross_raw[3][1] + c[2]) >> 16) - cross[3][0];
-    int32_t ey = (int32_t)(((int64_t)c[3] * cross_raw[3][0] + (int64_t)c[4] * cross_raw[3][1] + c[5]) >> 16) - cross[3][1];
-    if (ex * ex + ey * ey > 25 * 25) {
+    int32_t ex = (int32_t)(((int64_t)c[0] * cross_raw[3][0] + (int64_t)c[1] * cross_raw[3][1] + c[2]) >> 16) - at[3][0];
+    int32_t ey = (int32_t)(((int64_t)c[3] * cross_raw[3][0] + (int64_t)c[4] * cross_raw[3][1] + c[5]) >> 16) - at[3][1];
+    if ((int64_t)ex * ex + (int64_t)ey * ey > (SCREEN_W == GFX_W ? 25 * 25 : 15 * 15)) {
         app_toast("The last cross did not line up. Once more.");
         return;
     }
@@ -1197,6 +1222,7 @@ static void touch_poll(uint32_t now)
         const int32_t *c = app.k.touch;
         x = (int)(((int64_t)c[0] * rx + (int64_t)c[1] * ry + c[2]) >> 16);
         y = (int)(((int64_t)c[3] * rx + (int64_t)c[4] * ry + c[5]) >> 16);
+        gfx_from_screen(&x, &y);
         if (!down) {
             down = true;
             if (app.view == V_TOUCH) {
@@ -1382,6 +1408,9 @@ void app_init(void)
     kept = fingerprint();
     cal_init();
     gfx_theme(app.k.theme);
+#ifdef BOARD_H4
+    engine_generator(app.k.generator);
+#endif
     engine_backlight(app.k.brightness / 100.0);
     cross_at = 0;
     use(T_ANT);

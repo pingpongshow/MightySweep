@@ -6,14 +6,15 @@
 | **NanoVNA-F V2, HMC830-type signal chips** (Rev.D) | the same file | 50 kHz–3 GHz, S11 and S21 | **Never run on one** |
 | **NanoVNA-F V3** | `build/f-v3/update.bin` | 50 kHz–3 GHz of its 6, S11 only | **Never run on one** |
 | **NanoVNA-F**, the original | `build/f/update.bin` | 50 kHz–1.3 GHz, S11 and S21 | **Never run on one** |
-| NanoVNA-H4 | | | Planned: its 480 × 320 screen needs a layout of its own |
+| **NanoVNA-H4** (STM32F303, 4" 480 × 320 screen) | `build/h4/update.bin` | 50 kHz–1.5 GHz, S11 and S21 | **Never run on one** |
 | NanoVNA V2 family, LiteVNA | | | Later |
 | NanoVNA-H (2.8") | | | Not possible: 16 KB of working memory |
 
 "Never run on one" means it has only been tested on a computer. What was tested there:
 
 - The commands to the signal chips and the codec are the same, write for write, as those of
-  [DipStick](https://github.com/HamRadioDude/NanoVNA-DipStick)'s drivers, which run on their owners' units.
+  [DipStick](https://github.com/HamRadioDude/NanoVNA-DipStick)'s drivers, which run on their owners' units. The H4's
+  are those of [NanoVNA-D](https://github.com/DiSlord/NanoVNA-D).
 - The image starts, fits, and can't write the bootloader.
 - The screens, calibration and tools work on a simulated analyser with that model's limits.
 
@@ -23,8 +24,9 @@ Not tested: the display, touch panel, receiver, USB and battery gauge of those m
 
 1. **Make sure of your way back first.** Get your model's stock `update.bin`, install it once, and see that the analyser
    still starts.
-2. Build the file for your model ([BUILD.md](BUILD.md)) and install it like any other ([INSTALL.md](INSTALL.md)).
-   Never install one model's file on another.
+   On a NanoVNA-H4, [copy out what is in it now](INSTALL.md#nanovna-h4) instead.
+2. Build the file for your model ([BUILD.md](BUILD.md)) and install it like any other ([INSTALL.md](INSTALL.md); the H4
+   has [its own way](INSTALL.md#nanovna-h4)). Never install one model's file on another.
 3. Look at *Display*, *About*: the line *Signal chips* says what was found.
 4. Calibrate, then try these and report them in an [issue](https://github.com/pingpongshow/MightySweep/issues), with your
    hardware revision and LCD ID but without the serial number:
@@ -53,5 +55,16 @@ calibration steps are left out. The range stops at 3 GHz.
 **Original F.** Above 270 MHz it measures with harmonics, so it gets noisier there. Its stock firmware keeps its settings
 in the memory MightySweep uses for calibrations: calibrate again after going back.
 
-On the F V3 and the original F, **Save** is refused: sweeps are saved on the update drive, and nobody has looked at how
-theirs are laid out. A computer can still read and save sweeps over USB.
+**NanoVNA-H4.**
+
+- A sweep has up to 401 points, and a calibration 201.
+- Above 300 MHz it measures with harmonics, so it gets noisier there.
+- H4s are made with one of three signal chips that can't be told apart by asking them. The firmware starts with the
+  Si5351. If readings are wrong or jump about, try the others: *Display*, *Hardware*, *Signal chip kind*, then calibrate
+  again.
+- It has no beeper. The jog switch works as the three keys.
+- Its calibrations go where NanoVNA-D keeps its own: calibrate again after going back.
+- The memory card is not used, and the larger NanoVNA-H 4 clones with other screens are not covered.
+
+On the F V3, the original F and the H4, **Save** is refused: on the first two, sweeps would go on the update drive, and
+nobody has looked at how theirs are laid out; the H4 has only its card. A computer can still read and save sweeps over USB.

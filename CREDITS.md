@@ -8,12 +8,13 @@ MightySweep is copyright © 2026 pingpongshow and, for the parts taken from VMAT
 - **DipStick**, <https://github.com/HamRadioDude/NanoVNA-DipStick> (GPL-3.0-or-later): how the F V2 Rev.D, the F V3 and
   the original F measure, their chip settings and the displays' register lists come from it, and its owners' test reports
   were a guide throughout. Its drivers are also what `tests/chips.py` compares with; they are not in this repository.
-- **NanoVNA** by edy555 and **NanoVNA-D** by DiSlord, <https://github.com/DiSlord/NanoVNA-D>: the shell commands
-  and the analyser this family descends from.
+- **NanoVNA** by edy555 and **NanoVNA-D** by DiSlord, <https://github.com/DiSlord/NanoVNA-D> (GPL-3.0-or-later): the
+  shell commands and the analyser this family descends from; and how the NanoVNA-H4 measures, its pins, its tuning plan
+  and the settings of its chips and display.
 - **NanoVNA-F** by BH5HNU, <https://github.com/flyoob/NanoVNA-F> (GPL-3.0, built on edy555's NanoVNA): the hardware, and the
   original F's tuning plan and codec settings.
 - **SYSJOINT**: the F V2 and F V3 hardware.
-- **Barlow Semi Condensed** by The Barlow Project Authors: see [FONTS.md](FONTS.md).
+- **Barlow Semi Condensed** and **Barlow Condensed** by The Barlow Project Authors: see [FONTS.md](FONTS.md).
 
 Linked into the released `update.bin`, and fetched or supplied when building:
 

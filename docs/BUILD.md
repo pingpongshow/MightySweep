@@ -20,7 +20,8 @@ For the other models, which nobody has run yet ([MODELS.md](MODELS.md)):
 ```sh
 make BOARD=f-v3   # build/f-v3/update.bin, NanoVNA-F V3
 make BOARD=f      # build/f/update.bin, the original NanoVNA-F
-make boards       # all three
+make BOARD=h4     # build/h4/update.bin, NanoVNA-H4
+make boards       # all four
 ```
 
 `make` gives `build/update.bin` and `build/update.bin.sha256`. The build ends with two checks, and deletes an image that
@@ -51,9 +52,10 @@ make test
 | `tests/values.py` | Readings of simulated parts against their true values |
 | `tests/apps.py` | The USB commands, as MightyVNA and NanoVNA-Saver send them, and the drive's file system |
 | `tests/si5351_ref.py` | The low-band signal chip's settings against an independent calculation |
-| `tests/chips.py` | What the other models' signal chips and codec are sent, against DipStick's drivers |
+| `tests/chips.py` | What the other models' signal chips and codec are sent, against DipStick's and NanoVNA-D's drivers |
+| `tests/h4_receiver.c` | The H4's receiver code, fed by a made-up codec |
 | `tests/models.py` | The other models' firmware on the simulator |
-| `tests/qemu_smoke.sh` | The image starts behind a bootloader (needs `qemu-system-arm`, otherwise skipped) |
+| `tests/qemu_smoke.sh` | The image starts, behind a bootloader or (H4) by itself (needs `qemu-system-arm`, otherwise skipped) |
 
 `MIGHTYVNA=path/to/MightyVNA make test` adds [MightyVNA](https://github.com/pingpongshow/MightyVNA)'s own driver
 (macOS, with Swift). `DIPSTICK=path/to/NanoVNA-DipStick make test` runs the chip comparison against
@@ -69,7 +71,8 @@ None of this can show how a real display, touch panel, receiver or USB port beha
 |---|---|
 | `src/common` | Screens, tools, maths, commands and files: no hardware |
 | `src/common/model.h` | What differs between the models |
-| `src/target` | The hardware; one `receiver_*.c` for each model |
+| `src/target` | The hardware; one `receiver_*.c` for each model with the F's processor |
+| `src/target/h4` | The NanoVNA-H4's own hardware |
 | `src/common/engine.h` | The line between the two |
 | `sim` | The simulated analyser behind the same line |
 | `tools` | Image checks, font converter |

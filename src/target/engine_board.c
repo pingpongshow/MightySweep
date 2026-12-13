@@ -9,7 +9,9 @@
 #include "lcd.h"
 #include "usb_cdc.h"
 #include "receiver.h"
+#ifndef BOARD_H4
 #include "spiflash.h"
+#endif
 #include "touch.h"
 #include "../common/flash_window.h"
 #include "flash.h"
@@ -41,6 +43,12 @@ bool engine_host_connected(void) { return usb_cdc_configured(); }
 
 bool engine_touch(uint16_t *rx, uint16_t *ry) { return touch_read(rx, ry); }
 
+#ifdef BOARD_H4
+/* It has a slot for a memory card in place of a drive; not used yet. */
+uint16_t engine_drive_id(void) { return 0; }
+bool engine_drive_read(uint32_t sector, uint8_t *buf) { return false; }
+const char *engine_drive_write_block(uint32_t block, const uint8_t *data) { return "Saving is not on this model yet"; }
+#else
 uint16_t engine_drive_id(void) { return spiflash_id(); }
 
 bool engine_drive_read(uint32_t sector, uint8_t *buf)
@@ -60,6 +68,7 @@ const char *engine_drive_write_block(uint32_t block, const uint8_t *data)
     return "Saving to the drive is not on this model yet";  /* nobody has looked at how its drive is laid out */
 #endif
 }
+#endif
 
 int engine_getc(void) { return usb_cdc_getc(); }
 
@@ -72,6 +81,14 @@ void engine_restart(void)
     delay_ms(200);  /* the last reply on its way to the host */
     scb_reset_system();
 }
+
+#ifdef BOARD_H4
+void engine_dfu(void)
+{
+    delay_ms(200);
+    board_dfu();
+}
+#endif
 
 void engine_backlight(double duty) { backlight_set(duty); }
 
