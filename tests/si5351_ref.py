@@ -2,8 +2,8 @@
 firmware writes: run with the firmware's dump program; exits non-zero on a difference.
 
 Besides matching the reference byte for byte, every plan is decoded back into frequencies and
-checked: stimulus and LO within 2 Hz of the target and the IF within 2 Hz of 12 kHz (a 20-bit
-fractional divider steps by up to about 3 Hz here), PLLs between 600 and 900 MHz, MultiSynth
+checked: stimulus and LO within 2 Hz of the target and the IF within 3 Hz of 12 kHz (the 20-bit
+fractional dividers put it up to 2.77 Hz off above 112.5 MHz; the receivers correct for that, see the last check), PLLs between 600 and 900 MHz, MultiSynth
 dividers fractional from 8 to 2048 or the integers 4, 6, 8.
 """
 import subprocess
@@ -80,8 +80,8 @@ def decode(data):
 def main(dump):
     freqs = [10_000, 50_000, 123_457, 499_999, 500_000, 1_000_000, 3_999_999, 4_000_000, 7_100_000, 14_200_000,
              50_000_001, 94_987_999, 94_988_001, 95_000_000, 100_000_000, 112_487_999, 112_488_001, 120_000_000,
-             134_999_999, 135_000_000, 60_000_000, 2_000_000]
-    args = ["init"] + [str(f) for f in freqs] + ["off", "868000", "135000001"]
+             134_999_999, 135_000_000, 139_999_999, 140_000_000, 60_000_000, 2_000_000]
+    args = ["init"] + [str(f) for f in freqs] + ["off", "868000", "140000001"]
     got = subprocess.run([dump] + args, capture_output=True, text=True, check=True).stdout.splitlines()
     want = [fmt("init", [(3, [0xFF]), (16, [0x80] * 3), (183, [0xC0]), block(26, 32, 0, 1), block(34, 32, 0, 1),
                          (177, [0xA0])])]
@@ -99,7 +99,7 @@ def main(dump):
         src1 = 34 if regs[16][1] & 0x20 else 26
         (d0, r0), (d1, r1) = decode(regs[42]), decode(regs[50])
         lo, rf = pll[src0] / d0 / r0, pll[src1] / d1 / r1
-        ok = abs(rf - f) <= 2 and abs(lo - (f + OFFSET)) <= 2 and abs(lo - rf - OFFSET) <= 2
+        ok = abs(rf - f) <= 2 and abs(lo - (f + OFFSET)) <= 2 and abs(lo - rf - OFFSET) <= 3
         for p in (pll[src0], pll[src1]):
             ok &= 600e6 <= p <= 900e6
         for d, integer in ((d0, regs[16][0] & 0x40), (d1, regs[16][1] & 0x40)):
@@ -110,7 +110,7 @@ def main(dump):
                   f" dividers {float(d0):.4f} {float(d1):.4f}")
     want.append(fmt("off", [(3, [0xFF]), (16, [0x80] * 3)]))
     want.append(fmt("868000", plan(868_000, 0)[0]))   # after "off" the band starts afresh
-    want.append("135000001")                          # above the Si5351's range: nothing written
+    want.append("140000001")                          # above the Si5351's range: nothing written
     checks = len(freqs)
     for g, w in zip(got, want):
         checks += 1
@@ -121,7 +121,7 @@ def main(dump):
         failures += 1
         print(f"  FAIL {len(got)} plans, want {len(want)}")
     # The offset's error as the firmware works it out, against the registers decoded exactly.
-    many = freqs + list(range(60_000, 135_000_000, 377_777))
+    many = freqs + list(range(60_000, 140_000_000, 377_777))
     errors = subprocess.run([dump] + [f"e{f}" for f in many], capture_output=True, text=True, check=True).stdout.split()
     band, regs = 0, {}
     for f, e in zip(many, errors):
