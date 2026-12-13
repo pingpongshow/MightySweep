@@ -16,6 +16,33 @@ func swr(_ g: Complex) -> Double { let m = min(g.magnitude, 0.9999); return (1 +
 // `Check PORT h4`: the simulated NanoVNA-H4.
 let h4 = CommandLine.arguments.contains("h4")
 let (wide, high) = h4 ? (480, 320) : (800, 480)
+
+// `Check PORT v2` or `litevna64`: the app's other driver, for the V2 family's binary commands.
+if let model = CommandLine.arguments.first(where: { $0 == "v2" || $0 == "litevna64" }) {
+    let driver = V2BinaryDriver(portPath: CommandLine.arguments[1])
+    do {
+        try driver.connect()
+        check("\(model): connects", driver.info.protocolVersion == "1", "\(driver.info.model.name), \(driver.info.banner)")
+        for n in [101, 401] {
+            let (f, s) = try timed { try driver.sweep(start: 1_500_000, stop: 31_000_000, points: n) }
+            let best = f.s11.map(swr).min() ?? 0
+            check("\(model): sweep of \(n) points", f.frequencies.count == n && f.s11.count == n && f.s21.count == n && best < 1.3,
+                  String(format: "%.1f s, best SWR %.2f", s, best))
+        }
+        let session = DeviceSession()
+        session.attachForTesting(driver)
+        let f = try await session.sweep(SweepConfiguration(start: 1_000_000, stop: 900_000_000, points: 1001))
+        check("\(model): segmented sweep of 1001 points", f.frequencies.count == 1001 && f.s11.count == 1001)
+        driver.disconnect()
+        try driver.connect()
+        check("\(model): connects again", driver.info.protocolVersion == "1")
+    } catch {
+        check("\(model): no exception", false, "\(error)")
+    }
+    print(failures == 0 ? "MightyVNA's V2 driver: all passed" : "MightyVNA's V2 driver: \(failures) failed")
+    exit(failures == 0 ? 0 : 1)
+}
+
 let driver = ASCIIShellDriver(portPath: CommandLine.arguments[1])
 var errors: [String] = []
 driver.trafficHandler = { if $0.direction == .error { errors.append($0.text) } }

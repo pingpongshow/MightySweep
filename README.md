@@ -14,7 +14,7 @@ a cable fault, checking a filter, measuring a part. A full VNA is still there wh
 
 *Pictures from the simulator, with simulated parts. [More pictures](docs/screenshots).*
 
-> **Status: 0.2.0, an early release.** It has been used on **one** NanoVNA-F V2 (Rev.C, LCD ID 008000, bootloader V2.0).
+> **Status: 0.5.0, an early release.** Development builds have been used on **one** NanoVNA-F V2 (Rev.C, LCD ID 008000, bootloader V2.0).
 > On that unit it calibrates, sweeps and measures from 50 kHz to 3 GHz, but its accuracy has not been compared with
 > another analyser. Keep the stock firmware at hand: going back is copying one file.
 
@@ -40,8 +40,8 @@ a cable fault, checking a filter, measuring a part. A full VNA is still there wh
 LibreVNA: live charts, calibration, limits and export, with no Python to install. The two are tested together, in the
 simulator and on the analyser.
 
-MightySweep answers the stock firmware's USB commands, so other programs written for the F V2 should keep working.
-NanoVNA-Saver's command sequence is part of the tests.
+MightySweep answers the stock firmware's USB commands, so other programs written for these analysers should keep working.
+NanoVNA-Saver's command sequences are part of the tests.
 
 ## Supported hardware
 
@@ -49,8 +49,9 @@ NanoVNA-Saver's command sequence is part of the tests.
 |---|---|
 | NanoVNA-F V2, LCD ID 008000, ADF4350/ADF4351-type signal chips (some Rev.C units) | Runs on one unit |
 | NanoVNA-F V2 with HMC830-type signal chips (Rev.D) or other screens | Experimental: never run on one |
-| NanoVNA-F V3 (Port 1 only, up to 3 GHz); the original NanoVNA-F (up to 1.3 GHz) | Experimental: build it yourself, never run on one |
-| NanoVNA-H4 (50 kHz to 1.5 GHz), with the same screens redrawn for its 480 × 320 display | Experimental: build it yourself, never run on one |
+| NanoVNA-F V3 (Port 1 only, up to 3 GHz); the original NanoVNA-F (up to 1.3 GHz) | Experimental: never run on one |
+| NanoVNA-H4 (50 kHz to 1.5 GHz), with the same screens redrawn for its 480 × 320 display | Experimental: never run on one |
+| NanoVNA V2 with the 4-inch display, SAA-2N (to 3 GHz); LiteVNA 64 (to 4 GHz) | Experimental: never run on one |
 
 **Never install one model's file on another**, and read [docs/MODELS.md](docs/MODELS.md) before trying an experimental
 one. Units sold under the same name and revision differ inside. Owners who can test are very welcome.
@@ -59,7 +60,7 @@ one. Units sold under the same name and revision differ inside. Owners who can t
 |---|---|---|
 | ![Antenna on the H4](docs/screenshots/h4/antenna.png) | ![Full VNA on the H4](docs/screenshots/h4/full-vna.png) | ![Cable on the H4](docs/screenshots/h4/cable.png) |
 
-*The NanoVNA-H4's screens, from the simulator.*
+*The screens on the NanoVNA-H4, V2 and LiteVNA 64, from the simulator.*
 
 ## Install, and go back
 
@@ -77,6 +78,7 @@ something goes wrong.
 ```sh
 make              # build/update.bin (needs the Arm GNU Toolchain)
 make sim          # build/sim, the same firmware on a simulated analyser
+make boards       # the files for the other models
 make test         # the tests
 ```
 

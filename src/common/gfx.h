@@ -5,6 +5,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include "font.h"
+#include "model.h"
 
 enum color { C_B, C_P, C_P2, C_T, C_M, C_G, C_OK, C_WA, C_NO, C_AC, C_ON, C_T0, C_T1, C_T2, C_T3, C_COUNT };
 enum { THEME_DARK, THEME_DAY, THEME_RED, THEMES };
@@ -16,7 +17,7 @@ enum align { LEFT, CENTER, RIGHT };
 #define SUB 8            /* curves are in eighths of a pixel */
 /* The display itself. On 480 x 320 all is drawn 0.6 times as big, as wide and as round as on the F's, which comes to
  * nearly the same size in millimetres; the height left over goes to the two bars, for the finger. */
-#ifdef BOARD_H4
+#if MODEL_SMALL_SCREEN
 #define SCREEN_W 480
 #define SCREEN_H 320
 #else

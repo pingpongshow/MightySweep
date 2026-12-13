@@ -6,6 +6,7 @@
 #include "../common/engine.h"
 #include "../common/out.h"
 #include "../common/shell.h"
+#include "../common/v2_protocol.h"
 #include "board.h"
 #include "lcd.h"
 #include "receiver.h"
@@ -40,7 +41,7 @@ int main(void)
         int c = usb_cdc_getc();
         if (c >= 0) {
             app_host_byte(millis());
-            shell_input((char)c);
+            host_input((uint8_t)c);
             app_host_byte(millis());
         } else {
             app_poll(millis());

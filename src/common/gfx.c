@@ -4,7 +4,7 @@
 
 #include "engine.h"
 
-#ifdef BOARD_H4
+#if MODEL_SMALL_SCREEN
 #define TW 120
 #define CHARS 1800
 #else
@@ -78,7 +78,7 @@ void gfx_begin(void)
 
 /* ---- from the caller's pixels to the display's ---- */
 
-#ifdef BOARD_H4
+#if MODEL_SMALL_SCREEN
 /* 58 rows of top bar become 45, the 358 of the middle 215, the 64 of the buttons 60. */
 static int scaled(int v, int num, int den) { return v >= 0 ? (v * num + den / 2) / den : -((-v * num + den / 2) / den); }
 static int down(int y, int unit)
@@ -608,7 +608,7 @@ static void draw_circle(const struct item *i, uint16_t c)
 
 static void draw_flag(const struct item *i, uint16_t c)
 {
-#ifdef BOARD_H4
+#if MODEL_SMALL_SCREEN
     enum { HIGH = 11, WIDE = 13 };
 #else
     enum { HIGH = 15, WIDE = 18 };

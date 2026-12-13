@@ -1,14 +1,15 @@
 # Install MightySweep, update it, or go back
 
-This is for the NanoVNA-F V2. For the F V3, the original F and the NanoVNA-H4, which nobody has tried yet, read
-[MODELS.md](MODELS.md) first. The H4 is installed [another way](#nanovna-h4).
+This is for the NanoVNA-F V2. For the other models, which nobody has tried yet, read [MODELS.md](MODELS.md) first. The
+[H4](#nanovna-h4) and the [V2 and LiteVNA 64](#nanovna-v2-and-litevna-64) are installed another way.
 
 You need the analyser, a USB data cable and a computer. There is no installer: the analyser's own bootloader
 takes one file, `update.bin`.
 
 ## Before you start
 
-**Check the model.** The released file is for the **SYSJOINT NanoVNA-F V2** only. Open *About* (or watch the start
+**Check the model.** Each released file is for one model, named in the file. The one for the **SYSJOINT NanoVNA-F V2** is the
+only one that has run on an analyser. Open *About* (or watch the start
 screen) in the stock firmware and compare:
 
 | | The analyser it was developed on |
@@ -82,13 +83,44 @@ update mode (DFU), which no firmware can remove. You need [dfu-util](https://dfu
 3. Install:
 
    ```sh
-   dfu-util -d 0483:df11 -a 0 -s 0x08000000:leave -D build/h4/update.bin
+   dfu-util -d 0483:df11 -a 0 -s 0x08000000:leave -D update.bin
    ```
 
 4. Switch off and on, touch the four crosses, and calibrate.
 
 To go back, do the same with your backup, or with NanoVNA-D's `.bin` file for the H4, in step 3. MightySweep can also
 start the update mode itself: *Display*, *Hardware*, *Update mode*.
+
+## NanoVNA V2 and LiteVNA 64
+
+**Experimental: never run on one.** Only for the V2 with the **4-inch, 480 × 320 screen** (sold as SAA-2N) and for the
+**LiteVNA 64**. Not for a V2 Plus, Plus4, or one with a smaller screen.
+
+> **The V2 carries a real risk.** On some SAA-2Ns the bootloader doesn't connect when it is started with the jog, only
+> when a running firmware starts it. If this firmware then fails to start, or the power goes off halfway, such a unit
+> can only be repaired with an SWD programmer. Try it on yours first: hold the jog to the **left** while switching on,
+> and see whether the computer finds a serial port. If it doesn't, don't install this unless you have that programmer.
+
+1. **Have the way back ready.** What is inside can't be copied out. Get the firmware for your unit as a `.bin` file from
+   its maker (Zeenko's, for the SAA-2N and the LiteVNA, are on [zeenko.tech](https://zeenko.tech/)).
+2. Start the bootloader: *CONFIG*, *BOOTLOAD*, *RESET AND ENTER* in the stock firmware, or hold the jog while switching
+   on: to the left on a V2, pushed in on a LiteVNA. The screen may stay white or as it was.
+3. Install `update.bin` with a program for the V2:
+   - Windows: NanoVNA-QT, as the [V2's manual](https://nanorfe.com/nanovna-v2-user-manual.html) describes
+     under *Firmware Update*.
+   - macOS and Linux: `bootload_firmware.py` from the
+     [V2's firmware](https://github.com/nanovna-v2/NanoVNA2-firmware), with Python and `pyserial`, and your port's name:
+
+     ```sh
+     python3 bootload_firmware.py -s /dev/cu.usbmodem1 -f update.bin
+     ```
+
+   For the LiteVNA, use the program its maker recommends if there is one; it speaks the same commands.
+4. Switch off and on. If the picture is upside down, press the jog left or right. Touch the four crosses, and calibrate.
+
+To go back, do the same with the stock file, then switch off completely, USB cable out, before the first use, and calibrate
+again. MightySweep starts the bootloader with *Display*, *Hardware*, *Update mode*, or the command `dfu` over USB. If
+it won't start on a V2, hold the jog **in** or to the **right** while switching on.
 
 ## If something is wrong
 

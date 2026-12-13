@@ -1,14 +1,17 @@
 /* What the drivers for the other analysers would send to their chips, one write a line, for
  * tests/chips.py to compare with DipStick's drivers.
  *   chips hmc HZ... | f HZ... | v3 0|1 HZ... | v3init 0|1 | finit
+ *   | litevna HZ... | v2 HZ...
  *   | h4init | h4 KIND HZ... (one after the other) | h4each KIND HZ... (each from the start) */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
+#include "../src/common/adf4350.h"
 #include "../src/common/f_synth.h"
 #include "../src/common/h4_synth.h"
 #include "../src/common/hmc830.h"
+#include "../src/common/litevna_synth.h"
 #include "../src/common/v3_synth.h"
 
 static void i2c(const char *bus, int addr, const struct si5351_write *w, int n)
@@ -71,6 +74,31 @@ int main(int argc, char **argv)
             r0 = r;
             m0 = m;
         }
+    } else if (!strcmp(what, "litevna")) {
+        uint32_t last = 0;
+        int div = -1;
+        i2c("i2c", 0x60, w, litevna_ms_off(w));
+        for (int c = 0; c < 2; c++) for (int i = 0; i < 5; i++) printf("mx%d %08x\n", c, (unsigned)litevna_mx_init[i]);
+        for (int c = 0; c < 2; c++) for (int i = 0; i < 2; i++) printf("mx%d %08x\n", c, (unsigned)litevna_mx_off[i]);
+        i2c("i2c", 0x60, w, litevna_ms_on(w));
+        for (int i = 2; i < argc; i++) {
+            uint32_t f = (uint32_t)strtoul(argv[i], 0, 10);
+            if (f < LITEVNA_HIGH_HZ) {
+                int n = litevna_ms_tune(f, &last, w);
+                if (n < 3 || n > LITEVNA_MS_WRITES) return 2;
+                i2c("i2c", 0x60, w, n);
+                continue;
+            }
+            struct litevna_mx m = litevna_mx_tune(f, &div);
+            for (int c = 0; c < 2 && m.new_divider; c++) printf("mx%d %08x\n", c, (unsigned)m.r4);
+            for (int c = 0; c < 2; c++) printf("mx%d %08x\n", c, (unsigned)m.r0[c]);
+        }
+    } else if (!strcmp(what, "v2")) {
+        for (int i = 2; i < argc; i++)
+            for (int c = 0; c < 2; c++) {
+                if (adf4350_v2_words((uint32_t)(strtoul(argv[i], 0, 10) / 1000 + (c ? 12 : 0)), c, x) != 0) return 2;
+                for (int k = 0; k < 6; k++) printf("adf%d %08x\n", c, (unsigned)x[k]);
+            }
     } else if (!strcmp(what, "h4init")) {
         uint8_t r, v, p[4];
         i2c("i2c", 0x60, w, h4_si_init(w));

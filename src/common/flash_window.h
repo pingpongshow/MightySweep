@@ -25,8 +25,22 @@
 #define FLASH_TEST_TEXT "0x0803F800"
 #define FLASH_SETTINGS_PAGE 0x0803F000u
 #define SLOT_SIZE 0x3000u
+#elif defined(BOARD_V2)
+/* The V2 has 256 KB: its bootloader in the first 16 (never written), the firmware from 0x08004000, then, from
+ * 0x0802D000, six slots of six pages, a page of settings and one for the self-test. */
+#define FLASH_IMAGE_START 0x08004000u
+#define FLASH_WINDOW_START 0x0802D000u
+#define FLASH_WINDOW_END 0x08040000u
+#define FLASH_TEST_PAGE 0x0803F800u
+#define FLASH_TEST_TEXT "0x0803F800"
+#define FLASH_SETTINGS_PAGE 0x0803F000u
+#define SLOT_SIZE 0x3000u
+#else
+#ifdef BOARD_LITEVNA64
+#define FLASH_IMAGE_START 0x08004000u   /* after its bootloader's 16 KB; the rest as on the F's, in the first 512 of its 1024 KB */
 #else
 #define FLASH_IMAGE_START 0x08010000u
+#endif
 #define FLASH_WINDOW_START 0x08048800u  /* the stock slot 0; the settings page below stays untouched */
 #define FLASH_WINDOW_END 0x08080000u    /* the end of the 512 KB */
 #define SLOT_SIZE 0x7800u

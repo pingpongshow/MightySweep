@@ -3,6 +3,9 @@ to the signal chips and the codec must be the same, write for write.
 
     python3 tests/chips.py build/chips [path/to/NanoVNA-DipStick]
 
+The NanoVNA V2 and the LiteVNA 64 the same way, against the V2's own driver and AetherVNA's (V2=path/to/NanoVNA2-firmware
+with MCULIB=path/to/mculib, AETHERVNA=path/to/AetherVNA).
+
 DipStick's files are compiled unchanged, with stand-ins for its board support (tests/reference). Without them, the
 writes are held against the fingerprints below, taken when the two were the same."""
 import hashlib, os, random, re, shutil, subprocess, sys
@@ -30,6 +33,8 @@ def run(*a): return [] if a[0] is None else subprocess.run([str(x) for x in a], 
 
 
 SAME = {
+    "LiteVNA 64: start-up, tuning": "08189d71580f9ce3",
+    "NanoVNA V2: ADF4350 type": "7ac5a9b37c11fd99",
     "NanoVNA-H4, SWC5351: tuning": "50d0724eebd7e2c2",
     "NanoVNA-H4, MS5351: tuning": "7c371197cf26b637",
     "NanoVNA-H4, Si5351: tuning": "ce43eff6d5268ab2",
@@ -44,7 +49,7 @@ SAME = {
 }
 
 
-def same(what, ours, theirs, n=""):
+def same(what, ours, theirs, n="", dip=dip):
     mark = hashlib.sha256("\n".join(ours).encode()).hexdigest()[:16]
     if not dip: return check(what + ", as last compared", mark == SAME.get(what), f"{len(ours)} writes{n}")
     if SAME.get(what) != mark: print(f'note its fingerprint is now    "{what}": "{mark}",')
@@ -135,6 +140,30 @@ for kind, name in enumerate(("Si5351", "MS5351", "SWC5351")):
     row = list(registers(run(chips, "h4", kind, *f)))
     bare = lambda x: re.sub(r" (60\.177=\w+|wait \d+|settle \d+)", "", x)
     check(f"NanoVNA-H4, {name}: the same whatever came before", [bare(x) for x in row] == [bare(x) for x in each])
+
+aether, v2, mculib = (os.environ.get(x, "") for x in ("AETHERVNA", "V2", "MCULIB"))
+
+
+def part(path, start, end, to):
+    text = open(path).read()
+    open(os.path.join(src, to), "w").write(text[text.index(start):text.index(end)])
+
+
+f = [50000, 99999999, 100000000, 187500000, 374999999, 375000000, 749999999, 750000000, 1499999999, 1500000000, 2999999999, 3000000000, 4000000000]
+f += some(5e4, 4e9, 4000)
+theirs = []
+if aether:
+    part(f"{aether}/fw/vna.c", "/* AN619 parameter words", "/* ---------- band and tuning", "vna-part.h")
+    subprocess.run(["cc", "-w", "-O1", f"-I{src}", "-o", f"{out}/ref-litevna", f"{here}/reference/litevna.c"], check=True)
+    theirs = run(f"{out}/ref-litevna", *f)
+same("LiteVNA 64: start-up, tuning", run(chips, "litevna", *f), theirs, f", {len(f)} frequencies in a row", aether)
+f = [x // 12000 * 12000 for x in [140004000, 275000000, 275004000, 550000000, 550008000, 1100000000, 1100004000, 2200000000, 2200008000, 3000000000] + some(1.4e8, 3e9, 3000)]
+theirs = []
+if v2:
+    part(f"{v2}/synthesizers.hpp", "	template<", "}\n ", "v2-part.h")
+    subprocess.run(["c++", "-w", "-O1", "-std=c++17", f"-I{src}", f"-I{mculib}/include", "-o", f"{out}/ref-v2", f"{here}/reference/v2.cpp"], check=True)
+    theirs = run(f"{out}/ref-v2", *f)
+same("NanoVNA V2: ADF4350 type", run(chips, "v2", *f), theirs, f", {len(f)} frequencies", v2)
 
 print("chips:", "all passed" if not failed else f"{failed} failed")
 sys.exit(bool(failed))

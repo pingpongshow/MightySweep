@@ -8,6 +8,7 @@ enum {
     REG_PLLB = 34,
     REG_MS0 = 42,
     REG_MS1 = 50,
+    REG_MS2 = 58,
     REG_PLL_RESET = 177,
     REG_CRYSTAL_LOAD = 183,
 };
@@ -98,6 +99,27 @@ int si5351_off_plan(struct si5351_write *w, int max, enum si5351_band *band)
     return 2;
 }
 
+static bool on_clk2;
+static uint8_t extra_lo_drive;
+void si5351_wiring(bool clk2, uint8_t lo_drive)
+{
+    on_clk2 = clk2;
+    extra_lo_drive = lo_drive;
+}
+
+/* The outputs' control registers, and both on. */
+static int outputs(struct si5351_write *w, uint8_t lo, uint8_t stimulus)
+{
+    w[0].reg = REG_CLK0_CONTROL;
+    w[0].len = on_clk2 ? 3 : 2;
+    w[0].data[0] = lo | extra_lo_drive;
+    w[0].data[1] = on_clk2 ? CLK_POWER_DOWN : stimulus;
+    w[0].data[2] = stimulus;
+    one(&w[1], REG_PLL_RESET, 0xA0);
+    one(&w[2], REG_OUTPUT_ENABLE, on_clk2 ? 0xFA : 0xFC);
+    return 3;
+}
+
 /* The output R divider for a stimulus frequency, as its register code (0 = /1, 3 = /8, 6 = /64). */
 static uint8_t r_code_for(uint32_t f)
 {
@@ -124,15 +146,9 @@ int si5351_plan(uint32_t f, uint32_t offset, uint8_t drive, enum si5351_band *ba
         ratio(SI5351_FIXED_PLL_HZ, (uint64_t)lo * rdiv, &a, &b, &c);
         block(&w[n++], REG_MS0, a, b, c, r);
         ratio(SI5351_FIXED_PLL_HZ, (uint64_t)f * rdiv, &a, &b, &c);
-        block(&w[n++], REG_MS1, a, b, c, r);
+        block(&w[n++], on_clk2 ? REG_MS2 : REG_MS1, a, b, c, r);
         if (*band != SI5351_BAND_FIXED_PLL) {
-            w[n].reg = REG_CLK0_CONTROL;
-            w[n].len = 2;
-            w[n].data[0] = CLK_SRC_MULTISYNTH | idrv;  /* CLK0: PLL A, fractional */
-            w[n].data[1] = CLK_SRC_MULTISYNTH | idrv;  /* CLK1: PLL A, fractional */
-            n++;
-            one(&w[n++], REG_PLL_RESET, 0xA0);
-            one(&w[n++], REG_OUTPUT_ENABLE, 0xFC);  /* CLK0 and CLK1 on */
+            n += outputs(&w[n], CLK_SRC_MULTISYNTH | idrv, CLK_SRC_MULTISYNTH | idrv);  /* both PLL A, fractional */
             *band = SI5351_BAND_FIXED_PLL;
         }
         return n;
@@ -147,15 +163,10 @@ int si5351_plan(uint32_t f, uint32_t offset, uint8_t drive, enum si5351_band *ba
     block(&w[n++], REG_PLLB, a, b, c, 0);
     /* The divider can change within the band (8 below 112.5 MHz, 6 above): written every time. */
     block(&w[n++], REG_MS0, d, 0, 1, 0);
-    block(&w[n++], REG_MS1, d, 0, 1, 0);
+    block(&w[n++], on_clk2 ? REG_MS2 : REG_MS1, d, 0, 1, 0);
     if (*band != SI5351_BAND_INTEGER) {
-        w[n].reg = REG_CLK0_CONTROL;
-        w[n].len = 2;
-        w[n].data[0] = CLK_INTEGER | CLK_SRC_MULTISYNTH | idrv;                  /* CLK0 from PLL A */
-        w[n].data[1] = CLK_INTEGER | CLK_FROM_PLLB | CLK_SRC_MULTISYNTH | idrv;  /* CLK1 from PLL B */
-        n++;
-        one(&w[n++], REG_PLL_RESET, 0xA0);
-        one(&w[n++], REG_OUTPUT_ENABLE, 0xFC);
+        /* CLK0 from PLL A, the stimulus from PLL B. */
+        n += outputs(&w[n], CLK_INTEGER | CLK_SRC_MULTISYNTH | idrv, CLK_INTEGER | CLK_FROM_PLLB | CLK_SRC_MULTISYNTH | idrv);
         *band = SI5351_BAND_INTEGER;
     }
     return n;

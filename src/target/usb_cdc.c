@@ -33,8 +33,8 @@ static const struct usb_device_descriptor device = {
     .bDeviceSubClass = 0,
     .bDeviceProtocol = 0,
     .bMaxPacketSize0 = 64,
-    .idVendor = 0x0483,
-    .idProduct = 0x5740,
+    .idVendor = USB_VID,
+    .idProduct = USB_PID,
     .bcdDevice = 0x0200,
     .iManufacturer = 1,
     .iProduct = 2,
@@ -239,6 +239,12 @@ void usb_cdc_init(void)
     delay_ms(100);
     gpio_set_af(GPIOA, GPIO_AF14, GPIO11 | GPIO12);
     gpio_set_output_options(GPIOA, GPIO_OTYPE_PP, GPIO_OSPEED_100MHZ, GPIO11 | GPIO12);
+#elif MODEL_V2_PROTOCOL
+    /* As on the H4. */
+    gpio_clear(GPIOA, GPIO12);
+    gpio_set_mode(GPIOA, GPIO_MODE_OUTPUT_2_MHZ, GPIO_CNF_OUTPUT_PUSHPULL, GPIO12);
+    delay_ms(100);
+    gpio_set_mode(GPIOA, GPIO_MODE_INPUT, GPIO_CNF_INPUT_FLOAT, GPIO11 | GPIO12);
 #else
     /* PC10 switches the pull-up on D+. Low for a moment first, so the host sees a fresh device. */
     gpio_clear(GPIOC, GPIO10);
@@ -253,7 +259,9 @@ void usb_cdc_init(void)
     nvic_enable_irq(USB_IRQ);
 #ifdef BOARD_H4
     gpio_mode_setup(GPIOA, GPIO_MODE_AF, GPIO_PUPD_NONE, GPIO11 | GPIO12);
-#else
+#elif defined(BOARD_LITEVNA64)
+    *(volatile uint32_t *)0x40005C60u = 0;  /* AT32F403A: its own pull-up on D+, on */
+#elif !defined(BOARD_V2)
     gpio_set(GPIOC, GPIO10);  /* as the stock firmware: high, then the host enumerates */
 #endif
 }

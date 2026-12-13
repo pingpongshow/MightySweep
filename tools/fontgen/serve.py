@@ -21,7 +21,7 @@ def raw(p):
 def make(fonts, h4):
     s = ["/* Made by tools/fontgen. Bitmaps drawn from Barlow Semi Condensed" + (" and Barlow Condensed" if h4 else "") + ", Copyright 2017 The Barlow",
          " * Project Authors (https://github.com/jpt/barlow), SIL Open Font License 1.1 (FONTS.md). */",
-         "#ifdef BOARD_H4" if h4 else "#ifndef BOARD_H4", '#include "font.h"', ""]
+         '#include "model.h"', "#if MODEL_SMALL_SCREEN" if h4 else "#if !MODEL_SMALL_SCREEN", '#include "font.h"', ""]
     report = []
     for f in fonts:
         bits, gl = [], []

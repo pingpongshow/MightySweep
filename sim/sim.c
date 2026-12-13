@@ -35,6 +35,7 @@
 #include "shell.h"
 #include "storage.h"
 #include "tools.h"
+#include "v2_protocol.h"
 
 #define M 1e6
 #define PI M_PI
@@ -179,11 +180,21 @@ void engine_uid(char out[25]) { strcpy(out, "000000000000000000000000"); }
 #ifdef BOARD_H4
 uint32_t engine_mcu_idcode(void) { return 0x10016422; }
 uint32_t engine_flash_size_kb(void) { return 256; }
+#elif defined(BOARD_V2)
+uint32_t engine_mcu_idcode(void) { return 0x13030414; }
+uint32_t engine_flash_size_kb(void) { return 256; }
+#elif defined(BOARD_LITEVNA64)
+uint32_t engine_mcu_idcode(void) { return 0x70050346; }
+uint32_t engine_flash_size_kb(void) { return 1024; }
 #else
 uint32_t engine_mcu_idcode(void) { return 0x70050344; }
 uint32_t engine_flash_size_kb(void) { return 1024; }
 #endif
+#ifdef BOARD_LITEVNA64
+uint32_t engine_lcd_id(void) { return 0; }
+#else
 uint32_t engine_lcd_id(void) { return 0x008000; }
+#endif
 void engine_lcd_probe(int argc, char **argv) { out_line("lcd: simulated"); }
 bool engine_host_connected(void) { return master >= 0; }
 bool engine_si5351_ok(void) { return true; }
@@ -196,6 +207,12 @@ double engine_backlight_duty(void) { return duty; }
 #ifdef BOARD_H4
 const char *const generator_names[GENERATORS] = {"Si5351", "MS5351", "SWC5351"};
 void engine_generator(int kind) { (void)kind; }
+#endif
+#ifdef MODEL_TURNED
+static bool turned;
+void engine_screen_turn(bool t) { turned = t; }
+#endif
+#if MODEL_UPDATE_MODE
 void engine_dfu(void) { fprintf(stderr, "sim: update mode\n"); }
 #endif
 static int beeps;
@@ -280,13 +297,21 @@ bool engine_touch(uint16_t *rx, uint16_t *ry)
 {
     if (!finger) return false;
     /* The panel the default coefficients are for, a little off. */
-#ifdef BOARD_H4
+#ifdef MODEL_TURNED
+    const double a = 0, b = -8640, c = 34071511, d = 6168, e = 0, g = -2319319, det = a * e - b * d;
+#elif defined(BOARD_H4)
     const double a = 9098, b = 0, c = -2408664, d = 0, e = 6754, g = -3442834, det = a * e - b * d;
 #else
     const double a = -13155, b = -83, c = 53115002, d = -117, e = 8285, g = -860808, det = a * e - b * d;
 #endif
     int sx = fx, sy = fy;
     gfx_to_screen(&sx, &sy);
+#ifdef MODEL_TURNED
+    if (turned) {
+        sx = SCREEN_W - 1 - sx;
+        sy = SCREEN_H - 1 - sy;
+    }
+#endif
     double u = sx * 65536.0 - c, v = sy * 65536.0 - g;
     *rx = (uint16_t)((u * e - b * v) / det + 6 + noise() * 3);
     *ry = (uint16_t)((a * v - d * u) / det - 5 + noise() * 3);
@@ -458,10 +483,11 @@ static char typed_line[64];
 static size_t typed_n;
 static bool simdut(char c)
 {
-    if (c != '\r') {
+    if (c >= 0 && c < ' ' && c != '\r') typed_n = 0;  /* a binary command, not a line */
+    else if (c != '\r') {
         if (typed_n + 1 < sizeof typed_line) typed_line[typed_n++] = c;
-        return false;
     }
+    if (c != '\r') return false;
     typed_line[typed_n] = 0;
     typed_n = 0;
     if (strncmp(typed_line, "simdut ", 7) != 0) return false;
@@ -499,7 +525,7 @@ static void serve(const char *path)
                 mute = false;
                 out_str("\r\nch> ");
             } else {
-                shell_input((char)c);
+                host_input((uint8_t)c);
             }
             app_host_byte(engine_millis());
         } else {
@@ -585,9 +611,9 @@ int main(void)
         else if (!strcmp(w, "send")) {
             for (; *v; v++) {
                 app_host_byte(engine_millis());
-                shell_input(*v);
+                host_input((uint8_t)*v);
             }
-            shell_input('\r');
+            host_input('\r');
             app_host_byte(engine_millis());
             printf("\n");
         } else if (!strcmp(w, "text")) {

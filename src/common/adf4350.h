@@ -23,6 +23,10 @@ struct adf4350_setting {
 /* The two words that set a frequency, given in whole kHz. Returns 0, or -1 outside the range. */
 int adf4350_setting(uint32_t khz, struct adf4350_setting *s);
 
+/* The NanoVNA V2's: all six registers, R5 first, for the signal (lo = 0, +5 dBm) or the LO (1, -4 dBm), as its own firmware
+ * sends them for every frequency. */
+int adf4350_v2_words(uint32_t khz, int lo, uint32_t w[6]);
+
 /* R4 and R0 that switch a chip's output off, for the frequencies the Si5351 covers. */
 #define ADF4350_OFF_R4 0x00000004u
 #define ADF4350_OFF_R0 0x00000000u

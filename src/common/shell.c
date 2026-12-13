@@ -14,6 +14,8 @@ void shell_init(const struct shell_cmd *commands)
     len = 0;
 }
 
+bool shell_idle(void) { return len == 0; }
+
 void shell_help(void)
 {
     out_line("There are all commands");

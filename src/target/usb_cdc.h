@@ -19,6 +19,15 @@
 #ifdef BOARD_H4
 #define USB_PRODUCT "NanoVNA-H4"  /* as NanoVNA-D calls itself there */
 #endif
+#if MODEL_V2_PROTOCOL
+/* As the V2's own firmware and the LiteVNA's: the programs know them by these numbers. */
+#define USB_VID 0x04B4
+#define USB_PID 0x0008
+#define USB_PRODUCT MODEL_NAME
+#else
+#define USB_VID 0x0483
+#define USB_PID 0x5740
+#endif
 #ifndef USB_PRODUCT
 #define USB_PRODUCT "NanoVnaPro Virtual ComPort"
 #endif

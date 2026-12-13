@@ -7,8 +7,14 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "../common/model.h"
+
 void touch_init(void);
 /* True while touched, with steady raw 12-bit readings of the two axes (commands 0xD0 and 0x90). */
 bool touch_read(uint16_t *x, uint16_t *y);
+#if MODEL_V2_PROTOCOL
+/* One conversion of anything else the controller can measure. */
+uint16_t touch_ask(uint8_t command);
+#endif
 
 #endif

@@ -49,6 +49,10 @@ static inline __attribute__((always_inline)) bool known_chip(void)
     uint32_t kb = FLASH_SIZE_KB;
 #ifdef BOARD_H4
     return (kb == 256 || kb == 128) && (DBGMCU_IDCODE & 0xFFF) == 0x422;
+#elif defined(BOARD_V2)
+    return kb == 256 && (DBGMCU_IDCODE & 0xFFF) == 0x414;  /* GD32F303CC: an STM32F103's registers and ID, 2 KB pages */
+#elif defined(BOARD_LITEVNA64)
+    return kb == 1024 && DBGMCU_IDCODE == 0x70050346u;  /* AT32F403ACGU7, as AetherVNA read it */
 #else
     return kb == 512 || (kb == 1024 && DBGMCU_IDCODE == KNOWN_1MB_IDCODE);
 #endif

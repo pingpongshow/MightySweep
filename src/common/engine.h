@@ -77,9 +77,16 @@ bool engine_crystal_ok(void);
 int engine_getc(void);
 /* Starts the analyser again through the bootloader, as switching it on does. */
 void engine_restart(void);
-#ifdef BOARD_H4
-/* Into the processor's update mode (DFU). Which signal chip is fitted: they need other settings and can't be told apart. */
+#if MODEL_UPDATE_MODE
+/* Into the bootloader's update mode: the processor's own on an H4 (DFU), the board's on a V2 or a LiteVNA. */
 void engine_dfu(void);
+#endif
+#ifdef MODEL_TURNED
+/* The picture the other way up; what is on the display has to be drawn again. */
+void engine_screen_turn(bool turned);
+#endif
+#ifdef BOARD_H4
+/* Which signal chip is fitted: they need other settings and can't be told apart. */
 #define GENERATORS 3
 extern const char *const generator_names[GENERATORS];
 void engine_generator(int kind);

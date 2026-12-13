@@ -80,7 +80,7 @@ void sweep_store(uint16_t i, uint16_t count, struct cplx a, struct cplx b)
 
 /* ---- calibrations in flash ---- */
 
-#define SLOTS 7
+#define SLOTS MODEL_CAL_SLOTS
 #define STANDARD_SIZE ((CAL_MAX_POINTS * 8 + FLASH_PAGE - 1) / FLASH_PAGE * FLASH_PAGE)
 #define CAL_MAGIC 0x314C4143u  /* "CAL1" */
 static const uint32_t breaks[] = MODEL_BREAKS;  /* the signal source changes here: nothing is interpolated across them */
@@ -285,6 +285,7 @@ const char *cal_new(int range, uint32_t start, uint32_t stop, uint16_t points)
         for (int r = 0; r < CAL_RANGES; r++) used |= slot_of[r] == s;
         if (!used) make.slot = s;
     }
+    if (make.slot < 0) make.slot = slot_of[range];  /* no slot over: the range's own, its old calibration gone with the first part */
     if (make.slot < 0 || stop <= start) return "That range can't be calibrated";
     prepare(range, start, stop, points);
     return 0;

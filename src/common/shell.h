@@ -3,6 +3,7 @@
 #ifndef SHELL_H
 #define SHELL_H
 
+#include <stdbool.h>
 #include <stddef.h>
 
 #define SHELL_PROMPT "ch> "
@@ -19,6 +20,8 @@ struct shell_cmd {
 void shell_init(const struct shell_cmd *commands);
 /* One received byte. A complete line runs its command before this returns. */
 void shell_input(char c);
+/* Between two lines: nothing typed yet. */
+bool shell_idle(void);
 /* Lists the commands, as `help` does. */
 void shell_help(void);
 

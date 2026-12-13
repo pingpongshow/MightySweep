@@ -801,12 +801,19 @@ static void cmd_file(int argc, char **argv)
  * the stack pointer inside RAM and the reset vector inside the image, as tools/check_image.py does.
  * No byte for UPDATE_WAIT_MS ends it. A refusal is "update: why"; the end, "update: written". */
 #ifdef BOARD_H4
-static void cmd_update(int argc, char **argv) { out_line("update: this model takes new firmware over USB DFU; `dfu` starts that"); }
+#define MODE_NAME "update mode (DFU)"
+#else
+#define MODE_NAME "bootloader"
+#endif
+#if MODEL_UPDATE_MODE
+static void cmd_update(int argc, char **argv) { out_line("update: this model takes new firmware in its " MODE_NAME "; `dfu` starts that"); }
 static void cmd_dfu(int argc, char **argv)
 {
-    out_line("starting the update mode (DFU)");
+    out_line("starting the " MODE_NAME);
     engine_dfu();
 }
+#endif
+#ifdef BOARD_H4
 static void cmd_generator(int argc, char **argv)
 {
     uint32_t n;
@@ -820,7 +827,8 @@ static void cmd_generator(int argc, char **argv)
     out_char(' ');
     out_line(generator_names[app.k.generator]);
 }
-#else
+#endif
+#if !MODEL_UPDATE_MODE
 #define UPDATE_PIECE 256u
 #define UPDATE_MAX 229376u
 #define UPDATE_WAIT_MS 3000u
@@ -934,8 +942,10 @@ const struct shell_cmd commands[] = {
     {"update", "usage: update {size} {crc32}: a new firmware, written as update.bin on the drive", cmd_update},
     {"files", "usage: files: the files on the drive, and the room left", cmd_files},
     {"file", "usage: file read|delete {NAME} | file save: a file on the drive", cmd_file},
+#if MODEL_UPDATE_MODE
+    {"dfu", "usage: dfu: the update mode, as with the jog held while switching on", cmd_dfu},
+#endif
 #ifdef BOARD_H4
-    {"dfu", "usage: dfu: the update mode, as with the jog held in while switching on", cmd_dfu},
     {"generator", "usage: generator [0-2]: which signal chip is fitted: Si5351, MS5351 or SWC5351", cmd_generator},
 #endif
     {"restart", "usage: restart: start again through the bootloader (it installs update.bin)", cmd_restart},

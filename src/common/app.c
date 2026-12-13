@@ -42,6 +42,22 @@ void app_toast(const char *s)
 
 /* ---- settings ---- */
 
+static int cross_at;                                 /* the touch set-up: which cross is next */
+
+#ifdef MODEL_TURNED
+/* The picture the other way up, and the touch panel with it. */
+static void turn(struct keep *k)
+{
+    const int32_t far[2] = {(SCREEN_W - 1) * 65536, (SCREEN_H - 1) * 65536};
+    k->turned = !k->turned;
+    for (int i = 0; i < 2; i++) {
+        k->touch[3 * i] = -k->touch[3 * i];
+        k->touch[3 * i + 1] = -k->touch[3 * i + 1];
+        k->touch[3 * i + 2] = far[i] - k->touch[3 * i + 2];
+    }
+}
+#endif
+
 static void defaults(struct keep *k)
 {
     memset(k, 0, sizeof *k);
@@ -82,13 +98,20 @@ static void defaults(struct keep *k)
     k->brightness = 70;
     k->beep = 1;
     /* Close enough to find the buttons until this one's panel is set up. */
-#ifdef BOARD_H4
+#ifdef MODEL_TURNED
+    /* One LiteVNA 64's, from AetherVNA. */
+    static const int32_t touch[6] = {0, -8640, 34071511, 6168, 0, -2319319};
+#elif defined(BOARD_H4)
     /* NanoVNA-D's: 380, 665 read at 16 pixels from the top left corner, 3600, 3450 at 16 from the bottom right one. */
     static const int32_t touch[6] = {9098, 0, -2408664, 0, 6754, -3442834};
 #else
     static const int32_t touch[6] = {-13155, -83, 53115002, -117, 8285, -860808};  /* one F V2's */
 #endif
     memcpy(k->touch, touch, sizeof touch);
+#ifdef MODEL_TURNED
+    k->turned = 0;
+    if (MODEL_TURNED) turn(k);
+#endif
 }
 
 /* What is kept, as one number. A marker that follows the lowest SWR moves by itself: where it is
@@ -991,13 +1014,27 @@ void app_do(enum action a, int arg)
         engine_generator(app.k.generator);
         restart();
         break;
+#else
+    case A_GENERATOR: break;
+#endif
+#if MODEL_UPDATE_MODE
     case A_DFU:
         app_toast("Update mode: the display stays as it is. Switch off and on to leave it.");
         app_draw();
         engine_dfu();
         break;
 #else
-    case A_GENERATOR: case A_DFU: break;
+    case A_DFU: break;
+#endif
+#ifdef MODEL_TURNED
+    case A_TURN:
+        turn(&app.k);
+        cross_at = 0;                                /* those touched before were elsewhere */
+        engine_screen_turn(app.k.turned);
+        gfx_invalidate();
+        break;
+#else
+    case A_TURN: break;
 #endif
     }
 }
@@ -1034,6 +1071,9 @@ void app_key(enum key k)
     app.keyed = true;
     app.dirty = true;
     if (app.view == V_TOUCH) {  /* out of the crosses without a working panel */
+#ifdef MODEL_TURNED
+        if (k == KEY_LEFT || k == KEY_RIGHT) app_do(A_TURN, 0);
+#endif
         if (k == KEY_OK || k == KEY_BACK) go(V_HOME);
         return;
     }
@@ -1088,7 +1128,7 @@ static void keys_poll(uint32_t now)
         if ((b & ENGINE_KEY_MIDDLE) && !held && now - since >= 500) {
             held = true;
             app_key(KEY_BACK);
-        } else if ((b == ENGINE_KEY_LEFT || b == ENGINE_KEY_RIGHT) && (int32_t)(now - repeat) >= 0) {
+        } else if ((b == ENGINE_KEY_LEFT || b == ENGINE_KEY_RIGHT) && app.view != V_TOUCH && (int32_t)(now - repeat) >= 0) {
             repeat = now + 70;
             enum key k = b == ENGINE_KEY_LEFT ? KEY_LEFT : KEY_RIGHT;
             app_key(k);
@@ -1159,7 +1199,6 @@ void app_tap(int x, int y)
 
 /* The four crosses: the first three give the panel's equation, the fourth checks it. */
 static const int16_t cross[4][2] = {{80, 80}, {720, 80}, {80, 400}, {720, 400}};
-static int cross_at;
 static uint16_t cross_raw[4][2];
 int app_cross(void) { return cross_at; }
 
@@ -1410,6 +1449,9 @@ void app_init(void)
     gfx_theme(app.k.theme);
 #ifdef BOARD_H4
     engine_generator(app.k.generator);
+#endif
+#ifdef MODEL_TURNED
+    engine_screen_turn(app.k.turned);
 #endif
     engine_backlight(app.k.brightness / 100.0);
     cross_at = 0;

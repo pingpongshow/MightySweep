@@ -7,7 +7,7 @@
 
 #include "../common/model.h"
 
-/* The processor's clock: six times the crystal (the NanoVNA-H4: nine times 8 MHz). */
+/* The processor's clock: six times the crystal (the NanoVNA-H4: nine times 8 MHz; the V2 family: three times 24). */
 #ifdef BOARD_F
 #define CPU_HZ 73728000u   /* 12.288 MHz x 6: its codec needs 256 x 48 kHz out of it */
 #else
@@ -21,7 +21,7 @@ void board_init(void);
  * USB can't work. */
 bool board_has_crystal(void);
 
-/* The three buttons (the H4: its jog switch, src/target/h4/board.c), PC7, PC8 (the middle one) and PC9: bits 0 to 2, set while pressed. */
+/* The three buttons (the others: their jog switch, src/target/h4/board.c and v2/board.c), PC7, PC8 (the middle one) and PC9: bits 0 to 2, set while pressed. */
 #define BUTTON_MIDDLE 2
 /* The side buttons: PC9 is the left one, PC7 the right (found on the bench, 2026-12-12). */
 #define BUTTON_LEFT 4
@@ -30,7 +30,17 @@ uint8_t board_buttons(void);
 #ifdef BOARD_H4
 /* Starts the processor again into its ROM bootloader (DFU). */
 void board_dfu(void);
+#elif MODEL_UPDATE_MODE
+/* Starts the board's own bootloader, which then waits for new firmware on USB. */
+void board_dfu(void);
 #endif
+#ifdef BOARD_LITEVNA64
+/* A reset with the wheel pressed would start the processor's ROM bootloader, whose programs can erase all of the
+ * flash, the board's own bootloader with it: waits until it is let go. */
+void board_wait_release(void);
+#endif
+/* Every half second (ticks.c). */
+void board_heartbeat(void);
 
 uint32_t millis(void);
 /* Microseconds since start (wraps after 71 minutes). */

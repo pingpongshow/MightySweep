@@ -33,3 +33,17 @@ int adf4350_setting(uint32_t khz, struct adf4350_setting *s)
     s->r4 = (r4 & ~(7u << 20)) | ((uint32_t)code << 20);
     return 0;
 }
+
+int adf4350_v2_words(uint32_t khz, int lo, uint32_t w[6])
+{
+    struct adf4350_setting s;
+    if (adf4350_setting(khz, &s) != 0) return -1;
+    w[0] = 0x00400005;
+    /* Band-select clock /255, output on. R2: noise mode "low spur", charge pump code 6. */
+    w[1] = 1u << 23 | (uint32_t)s.div_code << 20 | 255u << 12 | 1u << 5 | (lo ? 0u : 3u) << 3 | 4u;
+    w[2] = 0x00000033;
+    w[3] = 3u << 29 | 1u << 26 | 1u << 14 | 6u << 9 | 1u << 6 | 2u;
+    w[4] = 0x08003E81;
+    w[5] = s.r0;
+    return 0;
+}

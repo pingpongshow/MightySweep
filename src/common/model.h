@@ -47,6 +47,59 @@
 #define MODEL_POINTS_TEXT "401"
 #define MODEL_CAL_POINTS 201
 #define MODEL_DRIVE 0                       /* nowhere to save to yet */
+#define MODEL_SMALL_SCREEN 1
+#define MODEL_UPDATE_MODE 1
+
+#elif defined(BOARD_V2)
+
+/* OwO's NanoVNA V2 (board V2_2) with the 4-inch 480 x 320 display: sold as SAA-2N. The hardware code follows the V2's own
+ * firmware and V2-DipStick, which runs on one. Never run with this one. */
+#define MODEL_NAME "NanoVNA V2"
+#define MODEL_ID "NanoVNA-V2"
+#define MODEL_BOARD "NanoVNA V2_2, 4 inch (SAA-2N)"
+#define MODEL_MAX_HZ 3000000000u
+#define MODEL_MAX_TEXT "3 GHz"
+#define MODEL_MAX_INFO "3GHz"
+#define MODEL_S21 1
+#define MODEL_CRYSTAL "24 MHz"
+#define MODEL_BREAKS {140000000u}
+#define MODEL_EXPERIMENTAL 1
+/* 48 KB of memory, 256 KB of flash. */
+#define MODEL_POINTS 401
+#define MODEL_POINTS_TEXT "401"
+#define MODEL_CAL_POINTS 201
+#define MODEL_CAL_SLOTS 6
+#define MODEL_DRIVE 0
+#define MODEL_SMALL_SCREEN 1
+#define MODEL_UPDATE_MODE 1
+#define MODEL_BATTERY 0                     /* its lights show the battery; the processor can't read it */
+#define MODEL_BACKLIGHT 0                   /* always on */
+#define MODEL_TURNED 1                      /* the SAA-2N's display sits the other way up in its case */
+/* The V2 family's binary commands on USB, and what its registers F0 to F4 say: the numbers its own firmware gives, which
+ * the programs go by. */
+#define MODEL_V2_PROTOCOL 1
+#define MODEL_V2_VERSION {2, 1, 2, 1, 3}
+
+#elif defined(BOARD_LITEVNA64)
+
+/* Zeenko's LiteVNA 64. The hardware code follows AetherVNA's measurements and driver. Never run with this one. The
+ * hardware goes to 6.3 GHz; frequencies are 32 bits here, and the screens were made for no more than this. */
+#define MODEL_NAME "LiteVNA 64"
+#define MODEL_ID "LiteVNA64"
+#define MODEL_MAX_HZ 4000000000u
+#define MODEL_MAX_TEXT "4 GHz"
+#define MODEL_MAX_INFO "4GHz"
+#define MODEL_S21 1
+#define MODEL_CRYSTAL "24 MHz"
+#define MODEL_BREAKS {100000000u}
+#define MODEL_EXPERIMENTAL 1
+#define MODEL_DRIVE 0                       /* it has a slot for a memory card; not used yet */
+#define MODEL_SMALL_SCREEN 1
+#define MODEL_UPDATE_MODE 1
+#define MODEL_MIDDLE_KEY 0                  /* pushing its wheel in can't be read */
+#define MODEL_TURNED 0
+#define MODEL_V2_PROTOCOL 1
+#define MODEL_V2_VERSION {2, 1, 2, 2, 2}
 
 #else
 
@@ -70,6 +123,27 @@
 #endif
 #ifndef MODEL_DRIVE
 #define MODEL_DRIVE 1                       /* its memory chip as a drive: saved sweeps, updates */
+#endif
+#ifndef MODEL_CAL_SLOTS
+#define MODEL_CAL_SLOTS 7                   /* one more than there are ranges: the old calibration stays until the new one is whole */
+#endif
+#ifndef MODEL_SMALL_SCREEN
+#define MODEL_SMALL_SCREEN 0                /* 480 x 320 in place of 800 x 480 */
+#endif
+#ifndef MODEL_UPDATE_MODE
+#define MODEL_UPDATE_MODE 0                 /* new firmware goes in through a bootloader on USB, not over the drive */
+#endif
+#ifndef MODEL_BATTERY
+#define MODEL_BATTERY 1
+#endif
+#ifndef MODEL_BACKLIGHT
+#define MODEL_BACKLIGHT 1
+#endif
+#ifndef MODEL_MIDDLE_KEY
+#define MODEL_MIDDLE_KEY 1
+#endif
+#ifndef MODEL_V2_PROTOCOL
+#define MODEL_V2_PROTOCOL 0
 #endif
 /* The NanoVNA-H4 has 8 KB that only the processor itself can reach, zero at the start: for what no DMA touches. */
 #if defined(BOARD_H4) && !defined(SIM)

@@ -15,7 +15,6 @@
 /* The wait states only (see ../board.c). */
 #define FLASH_ACR_REG (*(volatile uint32_t *)0x40022000u)
 
-static volatile uint32_t ticks;
 static bool crystal = true;
 
 bool board_has_crystal(void) { return crystal; }
@@ -27,42 +26,7 @@ uint8_t board_buttons(void)
     return (uint8_t)((in & GPIO1 ? BUTTON_LEFT : 0) | (in & GPIO2 ? BUTTON_MIDDLE : 0) | (in & GPIO3 ? BUTTON_RIGHT : 0));
 }
 
-uint32_t millis(void) { return ticks; }
-
-uint32_t micros(void)
-{
-    uint32_t t, v;
-    do {
-        t = ticks;
-        v = STK_CVR;
-    } while (t != ticks);
-    uint32_t reload = STK_RVR + 1;
-    return t * 1000u + (reload - 1 - v) * 1000u / reload;
-}
-
-void delay_ms(uint32_t ms)
-{
-    uint32_t start = ticks;
-    while (ticks - start < ms) {
-    }
-}
-
-void delay_exact_us(uint32_t us)
-{
-    uint32_t reload = STK_RVR + 1, needed = us * ((reload + 999) / 1000);
-    uint32_t t0 = ticks, v0 = STK_CVR;
-    for (;;) {
-        uint32_t t = ticks, v = STK_CVR;
-        if (t != ticks) continue;
-        if ((t - t0) * reload + v0 - v >= needed) return;
-    }
-}
-void delay_us(uint32_t us) { delay_exact_us(us); }
-
-void sys_tick_handler(void)
-{
-    if (++ticks % 500 == 0) gpio_toggle(GPIOC, GPIO13);  /* heartbeat on the LED */
-}
+void board_heartbeat(void) { gpio_toggle(GPIOC, GPIO13); }
 
 static bool wait_for(volatile uint32_t *reg, uint32_t mask, uint32_t want, uint32_t loops)
 {

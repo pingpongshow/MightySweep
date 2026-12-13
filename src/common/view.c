@@ -12,7 +12,7 @@
 
 #define TOP 58
 #define BOTTOM 416
-#ifdef BOARD_H4
+#if MODEL_SMALL_SCREEN
 #define SMALL_LINE 19
 #define FLAG_TEXT 21
 #define FIGURE 199
@@ -43,7 +43,7 @@ static int base(const struct font *f, int middle) { return middle + (gfx_font(f)
 /* A height at y where the display has its own measure for the bars (gfx.h). */
 static int fit(int y, int v)
 {
-#ifdef BOARD_H4
+#if MODEL_SMALL_SCREEN
     return y >= BOTTOM ? (v * 16 + 12) / 25 : y < TOP ? (v * 17 + 11) / 22 : v;
 #else
     return v;
@@ -132,10 +132,14 @@ static void top(const char *title, int segment /* 0 none, 1 simple, 2 expert */)
         home_icon(17, 12, hot(i) ? C_AC : C_T);
         x = 68;
     }
+#if MODEL_BATTERY
     fmt(b, "%d", app_battery());
     strcat(b, "%");
     gfx_text(&f17, right - 12, 33, RIGHT, C_M, b);
     right -= 56;
+#else
+    right -= 8;
+#endif
     if (segment) {
         gfx_rect(right - 156, 3, 156, 48, C_P, 6, 32);
         for (int k = 0; k < 2; k++) {
@@ -1339,7 +1343,8 @@ static void v_hardware(void)
         h, (unsigned)engine_flash_size_kb());
     ROW("Processor", C_T);
     h[fmt_hex(h, lcd, 6)] = 0;
-    fmt(b, "ID %s, %d × %d", h, SCREEN_W, SCREEN_H);
+    if (lcd) fmt(b, "ID %s, %d × %d", h, SCREEN_W, SCREEN_H);
+    else fmt(b, "%d × %d", SCREEN_W, SCREEN_H);
     for (char *p = b; *p; p++)  /* the font has no multiplication sign */
         if ((uint8_t)p[0] == 0xC3 && (uint8_t)p[1] == 0x97) {
             *p = 'x';
@@ -1355,16 +1360,19 @@ static void v_hardware(void)
 #ifdef BOARD_H4
     fmt(b, "Set for %s", generator_names[app.k.generator]);
     ROW("Signal chip kind", C_T);
-#else
+#elif MODEL_DRIVE
     uint16_t drive = engine_drive_id();
     h[fmt_hex(h, drive, 4)] = 0;
     fmt(b, "%s, ID %s, saved sweeps: %d", drive == DRIVE_KNOWN_ID ? "2 MB" : "Unknown", h, saved_count());
     ROW("Drive", drive == DRIVE_KNOWN_ID ? C_T : C_WA);
 #endif
+#if MODEL_BATTERY
     int mv = (int)engine_battery_mv();
     fmt(b, "%.2f V", mv / 1000.0);
     ROW("Battery", C_T);
-    fmt(b, "%s %s %s", keys & ENGINE_KEY_LEFT ? "Left" : "–", keys & ENGINE_KEY_MIDDLE ? "Middle" : "–", keys & ENGINE_KEY_RIGHT ? "Right" : "–");
+#endif
+    if (!MODEL_MIDDLE_KEY) fmt(b, "%s %s", keys & ENGINE_KEY_LEFT ? "Left" : "–", keys & ENGINE_KEY_RIGHT ? "Right" : "–");
+    else fmt(b, "%s %s %s", keys & ENGINE_KEY_LEFT ? "Left" : "–", keys & ENGINE_KEY_MIDDLE ? "Middle" : "–", keys & ENGINE_KEY_RIGHT ? "Right" : "–");
     ROW("Keys held", C_T);
     if (engine_touch(&rx, &ry)) fmt(b, "%d, %d", rx, ry);
     else strcpy(b, app.k.touch_ok ? "Set up" : "Not set up yet");
@@ -1374,6 +1382,12 @@ static void v_hardware(void)
     bb(1, A_HOME, 0, 0, "Back", 0);
     bb(1, A_TOUCH_SETUP, 0, 0, "Set up touch", 0);
     bb(1, A_GENERATOR, 0, 0, "Signal chip kind", generator_names[app.k.generator]);
+    bb(1, A_DFU, 0, 0, "Update mode", 0);
+#elif defined(MODEL_TURNED)
+    bar(4);
+    bb(1, A_HOME, 0, 0, "Back", 0);
+    bb(1, A_TOUCH_SETUP, 0, 0, "Set up touch", 0);
+    bb(1, A_TURN, 0, 0, "Turn picture", "upside down");
     bb(1, A_DFU, 0, 0, "Update mode", 0);
 #else
     bar(3);
@@ -1392,7 +1406,13 @@ static void v_touch(void)
     gfx_text(&f20b, 400, 250, CENTER, app.toast ? C_AC : C_M, app.toast ? app.toast : "Touch the middle of each cross with something pointed.");
     fmt(b, "%d of 4", k + 1 > 4 ? 4 : k + 1);
     gfx_text(&f20b, 400, 284, CENTER, C_M, b);
+#if !MODEL_MIDDLE_KEY
+    gfx_text(&f17, 400, 330, CENTER, C_M, "Left or right key: the picture the other way up");
+#elif defined(MODEL_TURNED)
+    gfx_text(&f17, 400, 330, CENTER, C_M, "Middle key: skip. Left or right: the picture the other way up");
+#else
     gfx_text(&f17, 400, 330, CENTER, C_M, "Middle key: skip");
+#endif
     if (k > 3) return;
     int x = at[k][0], y = at[k][1];
     gfx_line(S(x - 24), S(y), S(x + 24), S(y), 24, C_AC);
@@ -1441,7 +1461,8 @@ static void sheet_display(void)
     for (int i = 0; i < 3; i++) cell(i, 3, 2, A_THEME, i, i == app.k.theme ? B_HI : 0, &f24b, t[i][0], t[i][1], C_M, 0, C_M);
     fmt(b, "%d", app.k.brightness);
     strcat(b, "%");
-    cell(3, 3, 2, A_BRIGHTNESS, 0, 0, &f18, "Brightness", b, C_M, 0, C_M);
+    if (!MODEL_BACKLIGHT) strcpy(b, "Always on");
+    cell(3, 3, 2, A_BRIGHTNESS, 0, MODEL_BACKLIGHT ? 0 : B_OFF, &f18, "Brightness", b, C_M, 0, C_M);
     cell(4, 3, 2, A_TOUCH_SETUP, 0, 0, &f18, "Touch panel", "Set up again", C_M, 0, C_M);
     cell(5, 3, 2, A_HARDWARE, 0, 0, &f18, "Hardware", "What is inside this analyser", C_M, 0, C_M);
 }

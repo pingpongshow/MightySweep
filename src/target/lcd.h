@@ -6,7 +6,9 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#ifdef BOARD_H4  /* src/target/h4/lcd.c */
+#include "../common/model.h"
+
+#if MODEL_SMALL_SCREEN
 #define LCD_WIDTH 480
 #define LCD_HEIGHT 320
 #else
@@ -20,6 +22,8 @@
  * Returns the ID bytes packed 0x00XXYYZZ. */
 uint32_t lcd_init(bool from_reset);
 uint32_t lcd_id(void);
+/* The picture the other way up (src/target/v2/lcd.c); what is on it has to be drawn again. */
+void lcd_turn(bool turned);
 void lcd_fill(uint16_t x, uint16_t y, uint16_t w, uint16_t h, uint16_t color);
 /* A rectangle of pixels, RGB565 row by row. */
 void lcd_blit(uint16_t x, uint16_t y, uint16_t w, uint16_t h, const uint16_t *px);
