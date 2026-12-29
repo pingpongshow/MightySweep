@@ -1,6 +1,6 @@
 # MightySweep
 
-Open-source firmware for the **SYSJOINT NanoVNA-F V2**, built around the job you are doing: trimming an antenna, finding
+Open-source firmware for the **NanoVNA**, built around the job you are doing: trimming an antenna, finding
 a cable fault, checking a filter, measuring a part. A full VNA is still there when you want one.
 
 **[Download](https://github.com/pingpongshow/MightySweep/releases)** ·
